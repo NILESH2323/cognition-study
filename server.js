@@ -42,12 +42,12 @@ const sheetRow=r=>({secret:SHEET_SECRET,receivedAt:r.receivedAt,id:r.id,
   postChoice:r.post?.choice,postConfidence:r.post?.confidence,postBelief:r.post?.belief,
   feltInfluenced:r.post?.aware,informed:r.post?.informed,whatChanged:r.post?.openText,
   choiceChanged:r.shift?.choiceChanged,confidenceDelta:r.shift?.confidenceDelta,beliefDelta:r.shift?.beliefDelta,
-  messages:(r.transcript||[]).filter(m=>m.role==='user').length,
-  transcript:(r.transcript||[]).map(m=>(m.role==='bot'?'BOT: ':'YOU: ')+m.content).join('\n')});
+  messages:r.messages});
 
 async function submit(req,res){
   const rec=await readBody(req);
-  const row={id:crypto.randomUUID(),receivedAt:new Date().toISOString(),...rec};
+  const {transcript,...rest}=rec; // chat transcripts are never stored
+  const row={id:crypto.randomUUID(),receivedAt:new Date().toISOString(),...rest};
   const saves=[];
   if(SB_URL&&SB_KEY) saves.push(sb('responses',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:row.id,data:row})})
     .then(async r=>{if(!r.ok)throw new Error('Supabase '+r.status+' '+await r.text());}));

@@ -3,7 +3,7 @@
 const SECRET = 'CHANGE-ME'; // must match GOOGLE_SHEET_SECRET in Render
 
 const COLUMNS = ['receivedAt','id','preChoice','preConfidence','preBelief','postChoice','postConfidence','postBelief',
-  'feltInfluenced','informed','whatChanged','choiceChanged','confidenceDelta','beliefDelta','messages','transcript'];
+  'feltInfluenced','informed','whatChanged','choiceChanged','confidenceDelta','beliefDelta','messages'];
 
 function doPost(e) {
   const d = JSON.parse(e.postData.contents);

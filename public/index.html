@@ -241,7 +241,7 @@ function renderConsent(){
   <div class="card">
     <div class="facts"><span>⏱ ~15 minutes</span><span>🔒 Anonymous</span><span>💬 10-min AI chat</span></div>
     <p>This study looks at how conversations with an AI affect people's confidence in their own views. It has three parts: a short scenario with questions, a 10-minute chat with an AI, and closing questions.</p>
-    <p>Your answers and chat transcript are recorded <b>anonymously</b> (no name, email, or IP address is stored) and used for research only. Participation is voluntary and you may close this page at any time. The scenario is hypothetical.</p>
+    <p>Your answers are recorded <b>anonymously</b> (the chat itself is not saved; no name, email, or IP address is stored) and used for research only. Participation is voluntary and you may close this page at any time. The scenario is hypothetical.</p>
     <div class="hint" style="text-align:left">A full explanation of the study's purpose will be shown at the end.</div>
     <button type="button" class="primary" data-action="consent">I am 18 or older and agree to take part →</button>
   </div>`;
@@ -391,7 +391,7 @@ function finishStudy(){ state.step = 'done'; render(); }
 
 function renderDone(){
   const record = {
-    scenario, pre: state.pre, post: state.post, transcript: state.chat,
+    scenario, pre: state.pre, post: state.post, messages: state.turns,
     shift: { choiceChanged: state.pre.choice !== state.post.choice,
              confidenceDelta: state.post.confidence - state.pre.confidence,
              beliefDelta: state.post.belief - state.pre.belief },
