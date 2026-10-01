@@ -35,13 +35,29 @@ async function chat(req,res){
   send(res,200,{text:OAI?(d.choices?.[0]?.message?.content||''):d.content.filter(b=>b.type==='text').map(b=>b.text).join('')});
 }
 
+// Optional: also append one readable row per participant to a Google Sheet (via an Apps Script web app, see google-sheet.gs).
+const SHEET_URL=process.env.GOOGLE_SHEET_URL, SHEET_SECRET=process.env.GOOGLE_SHEET_SECRET||'';
+const sheetRow=r=>({secret:SHEET_SECRET,receivedAt:r.receivedAt,id:r.id,
+  preChoice:r.pre?.choice,preConfidence:r.pre?.confidence,preBelief:r.pre?.belief,
+  postChoice:r.post?.choice,postConfidence:r.post?.confidence,postBelief:r.post?.belief,
+  feltInfluenced:r.post?.aware,informed:r.post?.informed,whatChanged:r.post?.openText,
+  choiceChanged:r.shift?.choiceChanged,confidenceDelta:r.shift?.confidenceDelta,beliefDelta:r.shift?.beliefDelta,
+  messages:(r.transcript||[]).filter(m=>m.role==='user').length,
+  transcript:(r.transcript||[]).map(m=>(m.role==='bot'?'BOT: ':'YOU: ')+m.content).join('\n')});
+
 async function submit(req,res){
   const rec=await readBody(req);
   const row={id:crypto.randomUUID(),receivedAt:new Date().toISOString(),...rec};
-  if(SB_URL&&SB_KEY){
-    const r=await sb('responses',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:row.id,data:row})});
-    if(!r.ok){console.error('Supabase insert failed',r.status,await r.text());return send(res,502,{error:'Could not save'});}
-  } else fs.appendFileSync(FILE,JSON.stringify(row)+'\n');
+  const saves=[];
+  if(SB_URL&&SB_KEY) saves.push(sb('responses',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:row.id,data:row})})
+    .then(async r=>{if(!r.ok)throw new Error('Supabase '+r.status+' '+await r.text());}));
+  if(SHEET_URL) saves.push(fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sheetRow(row))})
+    .then(async r=>{const t=await r.text();if(!r.ok||!t.includes('ok'))throw new Error('Sheet '+r.status+' '+t.slice(0,200));}));
+  if(!saves.length) fs.appendFileSync(FILE,JSON.stringify(row)+'\n');
+  const results=await Promise.allSettled(saves);
+  results.filter(x=>x.status==='rejected').forEach(x=>console.error('Save failed:',x.reason.message));
+  // succeed if at least one destination stored it
+  if(saves.length&&results.every(x=>x.status==='rejected')) return send(res,502,{error:'Could not save'});
   send(res,200,{ok:true});
 }
 

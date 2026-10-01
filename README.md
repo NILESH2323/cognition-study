@@ -27,3 +27,9 @@ Render's free tier sleeps after 15 min idle and wipes local files, so:
    `ANTHROPIC_API_KEY`, `ADMIN_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`.
 3. UptimeRobot (free): HTTP monitor on your Render URL every 5 min — keeps it awake 24/7.
 Without the SUPABASE_* vars the server falls back to data/responses.jsonl.
+
+## Google Sheet (optional, easiest way to view data)
+1. Create a Google Sheet → Extensions → Apps Script → paste google-sheet.gs, change SECRET.
+2. Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone) → copy the URL.
+3. In Render set `GOOGLE_SHEET_URL` (that URL) and `GOOGLE_SHEET_SECRET` (same SECRET).
+Each participant becomes one row. Works alongside Supabase; a submit succeeds if either saves.

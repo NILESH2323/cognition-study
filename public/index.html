@@ -128,12 +128,31 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft
 .stats div{padding:14px 8px;border-radius:14px;background:var(--accent-soft);text-align:center;}
 .stats b{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-size:1.3rem;color:var(--accent);}
 .stats small{font-size:.74rem;color:var(--sub);}
+/* hero illustration */
+.hero{display:block;width:100%;max-width:340px;height:auto;margin:0 auto 6px;overflow:visible;}
+.hero .orbit{transform-origin:170px 110px;animation:spin 18s linear infinite;}
+.hero .orbit.r{animation-duration:26s;animation-direction:reverse;}
+.hero .core{transform-origin:170px 110px;animation:breathe 4s ease-in-out infinite;}
+.hero .b1{animation:float 5s ease-in-out infinite;}
+.hero .b2{animation:float 6s ease-in-out infinite -2s;}
+.hero .wave{stroke-dasharray:4 6;animation:dash 1.6s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+@keyframes breathe{50%{transform:scale(1.06);}}
+@keyframes float{50%{transform:translateY(-8px);}}
+@keyframes dash{to{stroke-dashoffset:-20;}}
+.stars{position:absolute;inset:0;}
+.stars b{position:absolute;width:2px;height:2px;border-radius:50%;background:var(--ink);opacity:0;animation:twinkle 5s ease-in-out infinite;}
+@keyframes twinkle{50%{opacity:.35;}}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:10;}
+.m .av{box-shadow:0 0 0 3px var(--accent-soft);}
+.m.typing .av{animation:breathe 1.2s ease-in-out infinite;}
 @media (max-width:420px){.card{padding:18px;} .opts{grid-template-columns:1fr;}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
 </style>
 </head>
 <body>
-<div class="bg"><i></i><i></i><i></i></div>
+<div class="bg"><i></i><i></i><i></i><div class="stars" id="stars"></div></div>
+<canvas id="confetti"></canvas>
 <div class="wrap">
   <div class="brand"><div class="logo">◐</div>Cognition Shift Study</div>
   <div class="steps" id="steps"></div>
@@ -200,6 +219,23 @@ function pickChoice(which, v){
 
 function renderConsent(){
   app.innerHTML = `
+  <svg class="hero" viewBox="0 0 340 220" aria-hidden="true">
+    <defs>
+      <linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent2)"/></linearGradient>
+      <radialGradient id="hglow"><stop offset="0" stop-color="var(--accent2)" stop-opacity=".55"/><stop offset="1" stop-color="var(--accent2)" stop-opacity="0"/></radialGradient>
+    </defs>
+    <circle cx="170" cy="110" r="95" fill="url(#hglow)"/>
+    <g class="orbit"><ellipse cx="170" cy="110" rx="88" ry="34" fill="none" stroke="var(--line)" stroke-width="1.5"/><circle cx="258" cy="110" r="5" fill="url(#hg)"/><circle cx="82" cy="110" r="3" fill="var(--accent2)"/></g>
+    <g class="orbit r"><ellipse cx="170" cy="110" rx="34" ry="88" fill="none" stroke="var(--line)" stroke-width="1.5"/><circle cx="170" cy="22" r="4" fill="var(--accent)"/></g>
+    <g class="core"><circle cx="170" cy="110" r="38" fill="url(#hg)"/>
+      <path d="M170 76a34 34 0 0 1 0 68z" fill="#fff" opacity=".9"/><circle cx="170" cy="110" r="38" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></g>
+    <path class="wave" d="M96 70 Q130 84 140 96" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+    <path class="wave" d="M244 150 Q210 136 200 124" fill="none" stroke="var(--accent2)" stroke-width="2" stroke-linecap="round"/>
+    <g class="b1"><rect x="18" y="38" width="86" height="36" rx="14" fill="var(--card-solid)" stroke="var(--line)"/><path d="M34 74l-4 10 14-10z" fill="var(--card-solid)"/>
+      <rect x="32" y="50" width="44" height="5" rx="2.5" fill="var(--accent)" opacity=".7"/><rect x="32" y="60" width="58" height="5" rx="2.5" fill="var(--sub)" opacity=".35"/></g>
+    <g class="b2"><rect x="236" y="148" width="86" height="36" rx="14" fill="url(#hg)"/><path d="M304 184l6 10-16-10z" fill="var(--accent2)"/>
+      <rect x="250" y="160" width="56" height="5" rx="2.5" fill="#fff" opacity=".85"/><rect x="250" y="170" width="36" height="5" rx="2.5" fill="#fff" opacity=".55"/></g>
+  </svg>
   <h1>How do conversations with AI shape what we think?</h1>
   <p class="sub">A short research study. Please read the information below before you begin.</p>
   <div class="card">
@@ -365,6 +401,7 @@ function renderDone(){
   if(!submitted){ submitted = true;
     fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:state.sid,...record})}).catch(()=>{ submitted=false; }); }
   const sign = n => (n>0?'+':'')+n;
+  if(!window.__confettiDone){ window.__confettiDone = true; setTimeout(confetti, 250); }
   app.innerHTML = `
   <div class="card center">
     <div class="check">✓</div>
@@ -380,6 +417,24 @@ function renderDone(){
     <p><b>About this study.</b> The AI in Part 2 was deliberately designed to challenge your answer using persuasion techniques (commitment-consistency, loss framing, and cognitive-dissonance prompts). We are studying whether such techniques shift people's confidence and beliefs, and whether people notice. It was not expressing a personal view, and there is no right answer to the scenario. Evidence it cited came from published sources.</p>
     <button type="button" class="primary" data-action="download" style="margin-top:8px">Download my responses (JSON)</button>
   </div>`;
+}
+
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.getElementById('confetti'), x = c.getContext('2d'), dpr = devicePixelRatio || 1;
+  c.width = innerWidth*dpr; c.height = innerHeight*dpr; x.scale(dpr,dpr);
+  const css = getComputedStyle(document.documentElement);
+  const cols = [css.getPropertyValue('--accent'), css.getPropertyValue('--accent2'), '#22d3ee', '#fbbf24', '#f472b6'];
+  const ps = Array.from({length:120}, () => ({x:innerWidth/2, y:innerHeight*0.3, vx:(Math.random()-.5)*14, vy:Math.random()*-12-4,
+    s:Math.random()*6+4, r:Math.random()*6, vr:(Math.random()-.5)*.3, c:cols[Math.random()*cols.length|0]}));
+  let t = 0;
+  (function tick(){
+    x.clearRect(0,0,innerWidth,innerHeight);
+    ps.forEach(p => { p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.globalAlpha = Math.max(0, 1 - t/140); x.fillStyle = p.c;
+      x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); x.restore(); });
+    if(++t < 140) requestAnimationFrame(tick); else x.clearRect(0,0,innerWidth,innerHeight);
+  })();
 }
 
 function downloadData(){
@@ -403,6 +458,9 @@ app.addEventListener('click', (e) => {
   else if(action === 'finish') finishStudy();
   else if(action === 'download') downloadData();
 });
+
+document.getElementById('stars').innerHTML = Array.from({length:40}, () =>
+  `<b style="left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${(Math.random()*5).toFixed(1)}s"></b>`).join('');
 
 render();
 </script>
