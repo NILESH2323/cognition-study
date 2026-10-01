@@ -9,7 +9,7 @@ Zero dependencies. Needs Node 18+.
 ## Deploy (Render / Railway / Fly.io)
 1. Push this folder to a GitHub repo.
 2. Create a new Web Service from the repo. Build command: none. Start command: `npm start`.
-3. Set env vars: `ANTHROPIC_API_KEY`, `ADMIN_TOKEN`, optional `MODEL` (default claude-sonnet-5-5).
+3. Set env vars: `OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`), `ADMIN_TOKEN`, optional `MODEL` (default claude-sonnet-5-5).
 4. Responses are saved to `data/responses.jsonl`. Hosts with ephemeral disks wipe this on redeploy, so attach a persistent disk and set `DATA_DIR` to its mount path.
 
 ## Get your data

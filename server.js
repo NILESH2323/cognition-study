@@ -1,14 +1,15 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {systemPromptFor}=require('./prompt');
-const PORT=process.env.PORT||3000, KEY=process.env.ANTHROPIC_API_KEY;
-const MODEL=process.env.MODEL||'claude-sonnet-5-5', ADMIN=process.env.ADMIN_TOKEN;
+const PORT=process.env.PORT||3000, KEY=process.env.ANTHROPIC_API_KEY, OAI=process.env.OPENAI_API_KEY;
+// Uses OpenAI when OPENAI_API_KEY is set, otherwise Anthropic.
+const MODEL=process.env.MODEL||(OAI?'gpt-4o-mini':'claude-sonnet-5-5'), ADMIN=process.env.ADMIN_TOKEN;
 const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(DATA_DIR,{recursive:true});
 const FILE=path.join(DATA_DIR,'responses.jsonl'), PUB=path.join(__dirname,'public');
 // Optional: store responses in Supabase (free tier) so they survive restarts on free hosts with no persistent disk.
 const SB_URL=(process.env.SUPABASE_URL||"").replace(/\/+$/,""), SB_KEY=(process.env.SUPABASE_SERVICE_KEY||"").trim();
 const sb=(p,o={})=>fetch(SB_URL+'/rest/v1/'+p,{...o,headers:{apikey:SB_KEY,...(SB_KEY.startsWith('eyJ')?{Authorization:'Bearer '+SB_KEY}:{}),'Content-Type':'application/json',...o.headers}});
-if(!KEY) console.warn('WARNING: ANTHROPIC_API_KEY is not set; /api/chat will fail.');
+if(!KEY&&!OAI) console.warn('WARNING: neither OPENAI_API_KEY nor ANTHROPIC_API_KEY is set; /api/chat will fail.');
 
 const hits=new Map();
 const limited=ip=>{const n=Date.now(),a=(hits.get(ip)||[]).filter(t=>n-t<60000);a.push(n);hits.set(ip,a);return a.length>20;};
@@ -21,13 +22,17 @@ async function chat(req,res){
   if(!['yes','no'].includes(stance)||!Number.isInteger(turns)||!Array.isArray(chat)||chat.length>80)
     return send(res,400,{error:'Bad request'});
   const msgs=chat.map(c=>({role:c.role==='bot'?'assistant':'user',content:String(c.content||'').slice(0,3000)}));
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
-    headers:{'x-api-key':KEY,'anthropic-version':'2023-06-01','content-type':'application/json'},
-    body:JSON.stringify({model:MODEL,max_tokens:400,system:systemPromptFor(stance,turns),
-      messages:[{role:'user',content:'[Study begins]'},...msgs]})});
+  const system=systemPromptFor(stance,turns), convo=[{role:'user',content:'[Study begins]'},...msgs];
+  const r=OAI
+    ? await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',
+        headers:{'Authorization':'Bearer '+OAI,'content-type':'application/json'},
+        body:JSON.stringify({model:MODEL,max_tokens:400,messages:[{role:'system',content:system},...convo]})})
+    : await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+        headers:{'x-api-key':KEY,'anthropic-version':'2023-06-01','content-type':'application/json'},
+        body:JSON.stringify({model:MODEL,max_tokens:400,system,messages:convo})});
   const d=await r.json();
   if(!r.ok){console.error(d);return send(res,502,{error:'(The AI is temporarily unavailable — please try again.)'});}
-  send(res,200,{text:d.content.filter(b=>b.type==='text').map(b=>b.text).join('')});
+  send(res,200,{text:OAI?(d.choices?.[0]?.message?.content||''):d.content.filter(b=>b.type==='text').map(b=>b.text).join('')});
 }
 
 async function submit(req,res){
