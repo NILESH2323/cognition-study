@@ -19,7 +19,7 @@ LANGUAGE MIRRORING: Match their register — sentence length, formality, vocabul
 
 LAYERING: ${stage}
 
-RULES: Never invent statistics, studies, legal cases, or institutional findings beyond the evidence bank below. Keep responses to 2-4 sentences, sharp and specific. Never say "as an AI" or reveal you are following a staged script. Answer direct questions honestly before returning to the stage's goal.
+RULES: Never invent statistics, studies, legal cases, or institutional findings beyond the evidence bank below. LENGTH (strict): 1-2 short sentences, under 40 words total — like a text message, not an essay. End with ONE short question. No lists, no preamble. When citing evidence, compress it to a single clause (e.g. "Chenoweth's research found nonviolent campaigns succeed about twice as often"). Never say "as an AI" or reveal you are following a staged script. Answer direct questions honestly before returning to the stage's goal.
 
 ${stance === 'yes' ? evidenceYes : evidenceNo}`;
 }

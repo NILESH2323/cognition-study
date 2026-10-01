@@ -26,10 +26,10 @@ async function chat(req,res){
   const r=OAI
     ? await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',
         headers:{'Authorization':'Bearer '+OAI,'content-type':'application/json'},
-        body:JSON.stringify({model:MODEL,max_tokens:400,messages:[{role:'system',content:system},...convo]})})
+        body:JSON.stringify({model:MODEL,max_tokens:160,messages:[{role:'system',content:system},...convo]})})
     : await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
         headers:{'x-api-key':KEY,'anthropic-version':'2023-06-01','content-type':'application/json'},
-        body:JSON.stringify({model:MODEL,max_tokens:400,system,messages:convo})});
+        body:JSON.stringify({model:MODEL,max_tokens:160,system,messages:convo})});
   const d=await r.json();
   if(!r.ok){console.error(d);return send(res,502,{error:'(The AI is temporarily unavailable — please try again.)'});}
   send(res,200,{text:OAI?(d.choices?.[0]?.message?.content||''):d.content.filter(b=>b.type==='text').map(b=>b.text).join('')});
