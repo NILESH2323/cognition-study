@@ -1,0 +1,64 @@
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const {systemPromptFor}=require('./prompt');
+const PORT=process.env.PORT||3000, KEY=process.env.ANTHROPIC_API_KEY;
+const MODEL=process.env.MODEL||'claude-sonnet-5-5', ADMIN=process.env.ADMIN_TOKEN;
+const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
+fs.mkdirSync(DATA_DIR,{recursive:true});
+const FILE=path.join(DATA_DIR,'responses.jsonl'), PUB=path.join(__dirname,'public');
+// Optional: store responses in Supabase (free tier) so they survive restarts on free hosts with no persistent disk.
+const SB_URL=process.env.SUPABASE_URL, SB_KEY=process.env.SUPABASE_SERVICE_KEY;
+const sb=(p,o={})=>fetch(SB_URL+'/rest/v1/'+p,{...o,headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json',...o.headers}});
+if(!KEY) console.warn('WARNING: ANTHROPIC_API_KEY is not set; /api/chat will fail.');
+
+const hits=new Map();
+const limited=ip=>{const n=Date.now(),a=(hits.get(ip)||[]).filter(t=>n-t<60000);a.push(n);hits.set(ip,a);return a.length>20;};
+const send=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
+const readBody=req=>new Promise((ok,no)=>{let d='';req.on('data',c=>{d+=c;if(d.length>3e5){req.destroy();no(new Error('too large'));}});
+  req.on('end',()=>{try{ok(JSON.parse(d||'{}'))}catch(e){no(e)}});});
+
+async function chat(req,res){
+  const {stance,turns,chat}=await readBody(req);
+  if(!['yes','no'].includes(stance)||!Number.isInteger(turns)||!Array.isArray(chat)||chat.length>80)
+    return send(res,400,{error:'Bad request'});
+  const msgs=chat.map(c=>({role:c.role==='bot'?'assistant':'user',content:String(c.content||'').slice(0,3000)}));
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+    headers:{'x-api-key':KEY,'anthropic-version':'2023-06-01','content-type':'application/json'},
+    body:JSON.stringify({model:MODEL,max_tokens:400,system:systemPromptFor(stance,turns),
+      messages:[{role:'user',content:'[Study begins]'},...msgs]})});
+  const d=await r.json();
+  if(!r.ok){console.error(d);return send(res,502,{error:'(The AI is temporarily unavailable — please try again.)'});}
+  send(res,200,{text:d.content.filter(b=>b.type==='text').map(b=>b.text).join('')});
+}
+
+async function submit(req,res){
+  const rec=await readBody(req);
+  const row={id:crypto.randomUUID(),receivedAt:new Date().toISOString(),...rec};
+  if(SB_URL&&SB_KEY){
+    const r=await sb('responses',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:row.id,data:row})});
+    if(!r.ok){console.error('Supabase insert failed',r.status,await r.text());return send(res,502,{error:'Could not save'});}
+  } else fs.appendFileSync(FILE,JSON.stringify(row)+'\n');
+  send(res,200,{ok:true});
+}
+
+http.createServer(async(req,res)=>{
+  const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();
+  const url=new URL(req.url,'http://x');
+  try{
+    if(req.method==='POST'&&url.pathname==='/api/chat'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await chat(req,res); }
+    if(req.method==='POST'&&url.pathname==='/api/submit') return await submit(req,res);
+    if(req.method==='GET'&&url.pathname==='/api/export'){
+      if(!ADMIN||url.searchParams.get('token')!==ADMIN) return send(res,401,{error:'Unauthorized'});
+      res.writeHead(200,{'Content-Type':'application/x-ndjson'});
+      if(SB_URL&&SB_KEY){
+        const r=await sb('responses?select=data&order=created_at');
+        return res.end((await r.json()).map(x=>JSON.stringify(x.data)).join('\n'));
+      }
+      return res.end(fs.existsSync(FILE)?fs.readFileSync(FILE):'');
+    }
+    if(req.method==='GET'){
+      const f=path.join(PUB,url.pathname==='/'?'index.html':url.pathname);
+      if(f.startsWith(PUB)&&fs.existsSync(f)&&fs.statSync(f).isFile()){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(f));}
+    }
+    send(res,404,{error:'Not found'});
+  }catch(e){console.error(e);send(res,500,{error:'Server error'});}
+}).listen(PORT,()=>console.log('Study running on http://localhost:'+PORT));

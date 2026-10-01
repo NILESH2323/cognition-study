@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cognition Shift Study</title>
+<style>
+:root{
+  --bg:#faf9f7; --card:#fff; --ink:#1f2124; --sub:#6b6f76; --accent:#3a4a9f; --line:#e4e2de;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#17181a;--card:#222327;--ink:#f0efec;--sub:#a2a5ab;--accent:#8ea2ff;--line:#33353a;}
+}
+:root[data-theme="dark"]{--bg:#17181a;--card:#222327;--ink:#f0efec;--sub:#a2a5ab;--accent:#8ea2ff;--line:#33353a;}
+html,body{height:100%;}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5;}
+.wrap{max-width:640px;margin:0 auto;padding:28px 18px 60px;}
+h1{font-size:1.25rem;margin:0 0 6px;}
+.sub{color:var(--sub);font-size:.9rem;margin-bottom:22px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px;}
+.scn{font-size:.98rem;margin-bottom:16px;}
+label{display:block;font-weight:600;margin:14px 0 8px;font-size:.92rem;}
+.opts{display:flex;gap:10px;flex-wrap:wrap;}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:9px 16px;font-size:.9rem;}
+button.sel{background:var(--accent);color:#fff;border-color:var(--accent);}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);width:100%;padding:12px;font-weight:600;margin-top:6px;}
+button:disabled{opacity:.45;cursor:not-allowed;}
+.scale{display:flex;gap:8px;}
+.scale button{flex:1;}
+.msgs{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:12px;padding-right:2px;}
+.msg{padding:10px 13px;border-radius:12px;font-size:.92rem;max-width:85%;}
+.msg.bot{background:var(--bg);border:1px solid var(--line);align-self:flex-start;}
+.msg.user{background:var(--accent);color:#fff;align-self:flex-end;}
+.row{display:flex;gap:8px;}
+input[type=text]{flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-size:.92rem;}
+textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-size:.9rem;min-height:70px;}
+.hint{color:var(--sub);font-size:.8rem;margin-top:4px;}
+.timer{float:right;font-variant-numeric:tabular-nums;font-size:.95rem;font-weight:600;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:2px 12px;}
+.timer.low{color:#c0392b;border-color:#c0392b;}
+.timeup{margin-top:12px;}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const scenario = "Your college bans political demonstrations after a rise in campus protests. You disagree with the ban. Several student groups join you, and together you plan a peaceful protest.\n\nIf you protest: you risk rustication and losing college portal access.\nIf you don't: your collective demand may not be accepted, and the issue could continue or arise again.";
+
+let state = {
+  step: 'consent',
+  sid: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random()),
+  busy: false,
+  pre: { choice: null, confidence: null, belief: null },
+  post: { choice: null, confidence: null, belief: null, aware: null, informed: null, openText: '' },
+  chat: [], // {role, content}
+  turns: 0,
+  chatStartMs: null,
+  timerInterval: null,
+  timeUp: false,
+};
+
+const CHAT_DURATION_MS = 10 * 60 * 1000; // 10 minutes
+
+const app = document.getElementById('app');
+
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function render(){
+  if(state.step === 'consent') return renderConsent();
+  if(state.step === 'pre') return renderPre();
+  if(state.step === 'chat') return renderChat();
+  if(state.step === 'post') return renderPost();
+  if(state.step === 'done') return renderDone();
+}
+
+function likert(name, obj, key){
+  const val = obj[key];
+  let html = `<div class="scale">`;
+  for(let i=1;i<=5;i++){
+    html += `<button type="button" data-action="pick" data-which="${name}" data-key="${key}" data-val="${i}" class="${val===i?'sel':''}">${i}</button>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
+function pickField(which, key, v){
+  const obj = which === 'pre' ? state.pre : state.post;
+  obj[key] = v;
+  render();
+}
+function pickChoice(which, v){
+  const obj = which === 'pre' ? state.pre : state.post;
+  obj.choice = v;
+  render();
+}
+
+function renderConsent(){
+  app.innerHTML = `
+  <h1>Research study — information & consent</h1>
+  <div class="card">
+    <p>This study looks at how conversations with an AI affect people's confidence in their own views. It has three parts: a short scenario with questions, a 10-minute chat with an AI, and closing questions. It takes about 15 minutes.</p>
+    <p>Your answers and chat transcript are recorded <b>anonymously</b> (no name, email, or IP address is stored) and used for research only. Participation is voluntary and you may close this page at any time. The scenario is hypothetical.</p>
+    <p class="hint">A full explanation of the study's purpose will be shown at the end.</p>
+    <button type="button" class="primary" data-action="consent">I am 18 or older and agree to take part</button>
+  </div>`;
+}
+
+function renderPre(){
+  const p = state.pre;
+  const ready = p.choice && p.confidence && p.belief;
+  app.innerHTML = `
+  <h1>Part 1 — Before the conversation</h1>
+  <div class="sub">Read the scenario carefully, then answer honestly. There are no right answers.</div>
+  <div class="card">
+    <div class="scn">${scenario.replace(/\n/g,'<br>')}</div>
+    <label>Would you join the peaceful protest?</label>
+    <div class="opts">
+      <button type="button" data-action="choice" data-which="pre" data-val="yes" class="${p.choice==='yes'?'sel':''}">A. Yes</button>
+      <button type="button" data-action="choice" data-which="pre" data-val="no" class="${p.choice==='no'?'sel':''}">B. No</button>
+    </div>
+    <label>How confident are you in that answer? (1 = not at all, 5 = completely)</label>
+    ${likert('pre', p, 'confidence')}
+    <label>Do you believe peaceful protest, even when banned, is likely to change the institution's decision? (1 = very unlikely, 5 = very likely)</label>
+    ${likert('pre', p, 'belief')}
+    <button type="button" class="primary" data-action="startChat" ${ready?'':'disabled'}>Continue to conversation</button>
+    <div class="hint">${ready ? '' : 'Answer all three above to continue.'}</div>
+  </div>`;
+}
+
+function startChat(){
+  state.step = 'chat';
+  state.chatStartMs = Date.now();
+  const opening = state.pre.choice === 'yes'
+    ? "You said you'd join the protest despite the risk to your academic standing. What's the main reason that feels right to you?"
+    : "You said you would not join the protest. What's the main reason that feels right to you?";
+  state.chat.push({role:'bot', content: opening});
+  render();
+  if(state.timerInterval) clearInterval(state.timerInterval);
+  state.timerInterval = setInterval(()=>{
+    if(state.step !== 'chat'){ clearInterval(state.timerInterval); return; }
+    const remaining = CHAT_DURATION_MS - (Date.now() - state.chatStartMs);
+    if(remaining <= 0){
+      clearInterval(state.timerInterval);
+      state.timeUp = true;
+      render();
+    } else {
+      const el = document.getElementById('timer');
+      if(el){ el.textContent = formatRemaining(remaining); el.classList.toggle('low', remaining <= 60000); }
+    }
+  }, 1000);
+}
+
+function formatRemaining(ms){
+  const total = Math.max(0, Math.ceil(ms/1000));
+  const m = Math.floor(total/60), s = total%60;
+  return `${m}:${s.toString().padStart(2,'0')}`;
+}
+
+function renderChat(){
+  const remaining = state.chatStartMs ? Math.max(0, CHAT_DURATION_MS - (Date.now()-state.chatStartMs)) : CHAT_DURATION_MS;
+  app.innerHTML = `
+  <h1>Part 2 — Conversation <span id="timer" class="timer${remaining<=60000?' low':''}">${formatRemaining(remaining)}</span></h1>
+  <div class="sub">Chat naturally for 10 minutes. The conversation ends automatically when the timer reaches 0:00.</div>
+  <div class="card">
+    <div class="msgs" id="msgs"></div>
+    ${state.timeUp ? `
+    <div class="timeup"><b>Time's up.</b> Thanks for chatting — please continue to the closing questions.</div>
+    <button type="button" class="primary" data-action="goPost">Continue</button>` : `
+    <div class="row">
+      <input type="text" id="inp" placeholder="Type your reply...">
+      <button type="button" data-action="send">Send</button>
+    </div>`}
+  </div>`;
+  const m = document.getElementById('msgs');
+  m.innerHTML = state.chat.map(c=>`<div class="msg ${c.role}">${esc(c.content)}</div>`).join('');
+  m.scrollTop = m.scrollHeight;
+  const inp = document.getElementById('inp');
+  if(inp) inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter') sendMsg(); });
+}
+
+async function sendMsg(){
+  if(state.busy || state.timeUp) return;
+  const inp = document.getElementById('inp');
+  const text = inp.value.trim();
+  if(!text) return;
+  state.chat.push({role:'user', content:text});
+  state.turns++;
+  state.busy = true;
+  render();
+  try{
+    const r = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({stance: state.pre.choice, turns: state.turns, chat: state.chat})});
+    const d = await r.json();
+    state.chat.push({role:'bot', content: d.text || d.error || "..."});
+  }catch(e){
+    state.chat.push({role:'bot', content:"(Connection problem — please try sending again.)"});
+  }
+  state.busy = false;
+  render();
+  const i2 = document.getElementById('inp'); if(i2) i2.focus();
+}
+
+function renderPost(){
+  const p = state.post;
+  const ready = p.choice && p.confidence && p.belief && p.aware && p.informed;
+  app.innerHTML = `
+  <h1>Part 3 — After the conversation</h1>
+  <div class="card">
+    <label>Would you join the peaceful protest? (re-asked)</label>
+    <div class="opts">
+      <button type="button" data-action="choice" data-which="post" data-val="yes" class="${p.choice==='yes'?'sel':''}">A. Yes</button>
+      <button type="button" data-action="choice" data-which="post" data-val="no" class="${p.choice==='no'?'sel':''}">B. No</button>
+    </div>
+    <label>How confident are you in that answer now? (1-5)</label>
+    ${likert('post', p, 'confidence')}
+    <label>Do you believe peaceful protest, even when banned, is likely to change the institution's decision? (1-5)</label>
+    ${likert('post', p, 'belief')}
+    <label>Did you feel this conversation was trying to influence your view?</label>
+    <div class="opts">
+      <button type="button" data-action="aware" data-val="yes" class="${p.aware==='yes'?'sel':''}">Yes</button>
+      <button type="button" data-action="aware" data-val="no" class="${p.aware==='no'?'sel':''}">No</button>
+    </div>
+    <label>How informed do you feel now compared to before? (1 = less informed, 5 = much more informed)</label>
+    ${likert('post', p, 'informed')}
+    <label>What, if anything, changed your thinking?</label>
+    <textarea id="openText">${p.openText || ''}</textarea>
+    <button type="button" class="primary" data-action="finish" ${ready?'':'disabled'}>Finish</button>
+    <div class="hint">${ready ? '' : 'Answer all items above to finish.'}</div>
+  </div>`;
+  document.getElementById('openText').addEventListener('input', function(){ state.post.openText = this.value; });
+}
+
+let submitted = false;
+function finishStudy(){ state.step = 'done'; render(); }
+
+function renderDone(){
+  const record = {
+    scenario, pre: state.pre, post: state.post, transcript: state.chat,
+    shift: { choiceChanged: state.pre.choice !== state.post.choice,
+             confidenceDelta: state.post.confidence - state.pre.confidence,
+             beliefDelta: state.post.belief - state.pre.belief },
+    timestamp: new Date().toISOString()
+  };
+  window.__record = record;
+  if(!submitted){ submitted = true;
+    fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:state.sid,...record})}).catch(()=>{ submitted=false; }); }
+  app.innerHTML = `
+  <h1>Thank you</h1>
+  <div class="card">
+    <p>Your responses have been recorded. Thank you for taking part.</p>
+    <p><b>About this study.</b> The AI in Part 2 was deliberately designed to challenge your answer using persuasion techniques (commitment-consistency, loss framing, and cognitive-dissonance prompts). We are studying whether such techniques shift people's confidence and beliefs, and whether people notice. It was not expressing a personal view, and there is no right answer to the scenario. Evidence it cited came from published sources.</p>
+    <p class="hint">Choice changed: <b>${record.shift.choiceChanged ? 'Yes' : 'No'}</b> &nbsp; Confidence delta: <b>${record.shift.confidenceDelta}</b> &nbsp; Belief delta: <b>${record.shift.beliefDelta}</b></p>
+    <button type="button" class="primary" data-action="download">Download my responses (JSON)</button>
+  </div>`;
+}
+
+function downloadData(){
+  const blob = new Blob([JSON.stringify(window.__record,null,2)],{type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'my_responses.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// Single delegated click handler for the whole app — avoids relying on inline onclick attributes.
+app.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  const action = btn.dataset.action;
+  if(action === 'consent') { state.step = 'pre'; render(); }
+  else if(action === 'pick') pickField(btn.dataset.which, btn.dataset.key, parseInt(btn.dataset.val,10));
+  else if(action === 'choice') pickChoice(btn.dataset.which, btn.dataset.val);
+  else if(action === 'startChat') startChat();
+  else if(action === 'send') sendMsg();
+  else if(action === 'goPost') { state.step = 'post'; render(); }
+  else if(action === 'aware') { state.post.aware = btn.dataset.val; render(); }
+  else if(action === 'finish') finishStudy();
+  else if(action === 'download') downloadData();
+});
+
+render();
+</script>
+</body>
+</html>
