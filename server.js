@@ -6,8 +6,8 @@ const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(DATA_DIR,{recursive:true});
 const FILE=path.join(DATA_DIR,'responses.jsonl'), PUB=path.join(__dirname,'public');
 // Optional: store responses in Supabase (free tier) so they survive restarts on free hosts with no persistent disk.
-const SB_URL=process.env.SUPABASE_URL, SB_KEY=process.env.SUPABASE_SERVICE_KEY;
-const sb=(p,o={})=>fetch(SB_URL+'/rest/v1/'+p,{...o,headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json',...o.headers}});
+const SB_URL=(process.env.SUPABASE_URL||"").replace(/\/+$/,""), SB_KEY=(process.env.SUPABASE_SERVICE_KEY||"").trim();
+const sb=(p,o={})=>fetch(SB_URL+'/rest/v1/'+p,{...o,headers:{apikey:SB_KEY,...(SB_KEY.startsWith('eyJ')?{Authorization:'Bearer '+SB_KEY}:{}),'Content-Type':'application/json',...o.headers}});
 if(!KEY) console.warn('WARNING: ANTHROPIC_API_KEY is not set; /api/chat will fail.');
 
 const hits=new Map();
