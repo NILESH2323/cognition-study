@@ -4,45 +4,141 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cognition Shift Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#faf9f7; --card:#fff; --ink:#1f2124; --sub:#6b6f76; --accent:#3a4a9f; --line:#e4e2de;
+  --bg:#f4f3fb; --bg2:#ebe9f7; --card:rgba(255,255,255,.78); --card-solid:#fff;
+  --ink:#16161d; --sub:#646676; --line:rgba(22,22,29,.09);
+  --accent:#5b4ff0; --accent2:#a855f7; --accent-soft:rgba(91,79,240,.1);
+  --bot:#fff; --warn:#e5484d; --ok:#12a679;
+  --shadow:0 1px 2px rgba(20,20,40,.04),0 12px 40px -12px rgba(40,30,120,.18);
+  --grad:linear-gradient(135deg,var(--accent),var(--accent2));
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){--bg:#17181a;--card:#222327;--ink:#f0efec;--sub:#a2a5ab;--accent:#8ea2ff;--line:#33353a;}
+  :root:not([data-theme="light"]){
+    --bg:#0c0c14; --bg2:#13121f; --card:rgba(26,25,40,.72); --card-solid:#1a1928;
+    --ink:#f2f1f8; --sub:#9b9cb0; --line:rgba(255,255,255,.08);
+    --accent:#8b80ff; --accent2:#c084fc; --accent-soft:rgba(139,128,255,.14); --bot:#222134;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 20px 50px -20px rgba(0,0,0,.6); color-scheme:dark;
+  }
 }
-:root[data-theme="dark"]{--bg:#17181a;--card:#222327;--ink:#f0efec;--sub:#a2a5ab;--accent:#8ea2ff;--line:#33353a;}
-html,body{height:100%;}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5;}
-.wrap{max-width:640px;margin:0 auto;padding:28px 18px 60px;}
-h1{font-size:1.25rem;margin:0 0 6px;}
-.sub{color:var(--sub);font-size:.9rem;margin-bottom:22px;}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px;}
-.scn{font-size:.98rem;margin-bottom:16px;}
-label{display:block;font-weight:600;margin:14px 0 8px;font-size:.92rem;}
-.opts{display:flex;gap:10px;flex-wrap:wrap;}
-button{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:9px 16px;font-size:.9rem;}
-button.sel{background:var(--accent);color:#fff;border-color:var(--accent);}
-button.primary{background:var(--accent);color:#fff;border-color:var(--accent);width:100%;padding:12px;font-weight:600;margin-top:6px;}
-button:disabled{opacity:.45;cursor:not-allowed;}
-.scale{display:flex;gap:8px;}
-.scale button{flex:1;}
-.msgs{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:12px;padding-right:2px;}
-.msg{padding:10px 13px;border-radius:12px;font-size:.92rem;max-width:85%;}
-.msg.bot{background:var(--bg);border:1px solid var(--line);align-self:flex-start;}
-.msg.user{background:var(--accent);color:#fff;align-self:flex-end;}
-.row{display:flex;gap:8px;}
-input[type=text]{flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-size:.92rem;}
-textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-size:.9rem;min-height:70px;}
-.hint{color:var(--sub);font-size:.8rem;margin-top:4px;}
-.timer{float:right;font-variant-numeric:tabular-nums;font-size:.95rem;font-weight:600;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:2px 12px;}
-.timer.low{color:#c0392b;border-color:#c0392b;}
-.timeup{margin-top:12px;}
+:root[data-theme="dark"]{
+  --bg:#0c0c14; --bg2:#13121f; --card:rgba(26,25,40,.72); --card-solid:#1a1928;
+  --ink:#f2f1f8; --sub:#9b9cb0; --line:rgba(255,255,255,.08);
+  --accent:#8b80ff; --accent2:#c084fc; --accent-soft:rgba(139,128,255,.14); --bot:#222134;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 20px 50px -20px rgba(0,0,0,.6); color-scheme:dark;
+}
+*{box-sizing:border-box;}
+html,body{min-height:100%;}
+body{
+  margin:0; color:var(--ink); background:var(--bg);
+  font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+/* soft animated colour blobs behind everything */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(ellipse at top,var(--bg2),var(--bg) 70%);}
+.bg i{position:absolute;border-radius:50%;filter:blur(80px);opacity:.45;animation:drift 22s ease-in-out infinite alternate;}
+.bg i:nth-child(1){width:420px;height:420px;background:var(--accent);top:-140px;left:-120px;}
+.bg i:nth-child(2){width:360px;height:360px;background:var(--accent2);top:30%;right:-160px;animation-delay:-7s;}
+.bg i:nth-child(3){width:300px;height:300px;background:#22d3ee;bottom:-140px;left:20%;opacity:.22;animation-delay:-14s;}
+@keyframes drift{to{transform:translate(60px,40px) scale(1.15);}}
+
+.wrap{max-width:660px;margin:0 auto;padding:28px 18px 64px;}
+.brand{display:flex;align-items:center;gap:10px;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;font-size:.95rem;letter-spacing:.01em;margin-bottom:22px;}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--grad);display:grid;place-items:center;color:#fff;font-size:15px;box-shadow:0 6px 18px -6px var(--accent);}
+
+/* step progress */
+.steps{display:flex;gap:6px;margin-bottom:26px;}
+.steps div{flex:1;}
+.steps .bar{height:4px;border-radius:99px;background:var(--line);overflow:hidden;}
+.steps .bar span{display:block;height:100%;width:0;background:var(--grad);transition:width .6s cubic-bezier(.2,.8,.2,1);}
+.steps .on .bar span{width:100%;}
+.steps small{display:block;margin-top:6px;font-size:.72rem;color:var(--sub);font-weight:500;letter-spacing:.02em;}
+.steps .cur small{color:var(--accent);}
+
+h1{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(1.45rem,4.5vw,1.9rem);line-height:1.2;letter-spacing:-.02em;margin:0 0 8px;}
+.sub{color:var(--sub);font-size:.95rem;margin:0 0 22px;}
+.card{background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:20px;padding:22px;margin-bottom:16px;box-shadow:var(--shadow);}
+.card p{margin:0 0 12px;}
+.enter{animation:rise .5s cubic-bezier(.2,.8,.2,1) both;}
+@keyframes rise{from{opacity:0;transform:translateY(12px);}}
+
+.scn{font-size:.98rem;padding:16px 18px;border-radius:14px;background:var(--accent-soft);border-left:3px solid var(--accent);margin-bottom:8px;}
+.q{margin-top:22px;}
+.q label{display:block;font-weight:600;font-size:.93rem;margin-bottom:10px;}
+.q .ends{display:flex;justify-content:space-between;font-size:.74rem;color:var(--sub);margin-top:6px;}
+
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card-solid);color:var(--ink);border-radius:12px;padding:10px 18px;font-size:.92rem;font-weight:500;transition:transform .15s,background .2s,border-color .2s,box-shadow .2s;}
+button:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px);}
+button:active:not(:disabled){transform:scale(.97);}
+button.sel{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 8px 20px -8px var(--accent);}
+button.primary{width:100%;margin-top:24px;padding:14px;font-weight:600;font-size:.98rem;color:#fff;border:0;background:var(--grad);box-shadow:0 10px 28px -10px var(--accent);}
+button.primary:hover:not(:disabled){box-shadow:0 14px 34px -10px var(--accent);}
+button:disabled{opacity:.4;cursor:not-allowed;}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.opts button{padding:14px;font-size:.95rem;}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+.scale button{padding:12px 0;font-weight:600;}
+.hint{color:var(--sub);font-size:.8rem;margin-top:10px;text-align:center;}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px;}
+.facts span{font-size:.8rem;padding:6px 12px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:500;}
+
+/* chat */
+.chathead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;}
+.chathead h1{margin:0;}
+.ring{position:relative;width:64px;height:64px;flex:none;}
+.ring svg{transform:rotate(-90deg);}
+.ring circle{fill:none;stroke-width:5;}
+.ring .track{stroke:var(--line);}
+.ring .prog{stroke:url(#g);stroke-linecap:round;transition:stroke-dashoffset 1s linear;}
+.ring.low .prog{stroke:var(--warn);}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-family:"Space Grotesk",Inter,sans-serif;font-size:.9rem;font-variant-numeric:tabular-nums;}
+.ring.low b{color:var(--warn);animation:pulse 1s ease-in-out infinite;}
+@keyframes pulse{50%{opacity:.5;}}
+.chat{padding:0;overflow:hidden;}
+.msgs{height:min(52vh,440px);overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:20px;scroll-behavior:smooth;}
+.m{display:flex;gap:10px;align-items:flex-end;max-width:88%;animation:pop .35s cubic-bezier(.2,.8,.2,1) both;}
+.m.old{animation:none;}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98);}}
+.m .av{width:28px;height:28px;border-radius:50%;background:var(--grad);flex:none;display:grid;place-items:center;color:#fff;font-size:13px;}
+.m .bub{padding:11px 15px;border-radius:18px;font-size:.93rem;white-space:pre-wrap;word-wrap:break-word;}
+.m.bot .bub{background:var(--bot);border:1px solid var(--line);border-bottom-left-radius:6px;}
+.m.user{align-self:flex-end;}
+.m.user .bub{background:var(--grad);color:#fff;border-bottom-right-radius:6px;}
+.typing .bub{display:flex;gap:4px;padding:14px 16px;}
+.typing .bub i{width:7px;height:7px;border-radius:50%;background:var(--sub);animation:dot 1.2s infinite;}
+.typing .bub i:nth-child(2){animation-delay:.15s;} .typing .bub i:nth-child(3){animation-delay:.3s;}
+@keyframes dot{0%,60%,100%{opacity:.25;transform:translateY(0);}30%{opacity:1;transform:translateY(-3px);}}
+.composer{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:var(--card);}
+.composer input{flex:1;min-width:0;font:inherit;font-size:.95rem;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card-solid);color:var(--ink);outline:none;transition:border-color .2s,box-shadow .2s;}
+.composer input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft);}
+.composer button{border:0;background:var(--grad);color:#fff;width:48px;padding:0;border-radius:14px;font-size:1.1rem;}
+.timeup{padding:18px;border-top:1px solid var(--line);text-align:center;}
+.timeup button.primary{margin-top:12px;}
+
+textarea{width:100%;font:inherit;font-size:.93rem;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card-solid);color:var(--ink);min-height:90px;resize:vertical;outline:none;}
+textarea:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft);}
+
+/* done */
+.check{width:64px;height:64px;border-radius:50%;background:var(--grad);display:grid;place-items:center;color:#fff;font-size:30px;margin:0 auto 16px;box-shadow:0 12px 30px -10px var(--accent);animation:pop .6s cubic-bezier(.3,1.6,.5,1) both;}
+.center{text-align:center;}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;}
+.stats div{padding:14px 8px;border-radius:14px;background:var(--accent-soft);text-align:center;}
+.stats b{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-size:1.3rem;color:var(--accent);}
+.stats small{font-size:.74rem;color:var(--sub);}
+@media (max-width:420px){.card{padding:18px;} .opts{grid-template-columns:1fr;}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
 </style>
 </head>
 <body>
-<div class="wrap" id="app"></div>
+<div class="bg"><i></i><i></i><i></i></div>
+<div class="wrap">
+  <div class="brand"><div class="logo">◐</div>Cognition Shift Study</div>
+  <div class="steps" id="steps"></div>
+  <div id="app"></div>
+</div>
 <script>
 const scenario = "Your college bans political demonstrations after a rise in campus protests. You disagree with the ban. Several student groups join you, and together you plan a peaceful protest.\n\nIf you protest: you risk rustication and losing college portal access.\nIf you don't: your collective demand may not be accepted, and the issue could continue or arise again.";
 
@@ -60,25 +156,34 @@ let state = {
 };
 
 const CHAT_DURATION_MS = 10 * 60 * 1000; // 10 minutes
+const RING_C = 2 * Math.PI * 27;          // circumference of the timer ring
 
 const app = document.getElementById('app');
+const STEPS = [['consent','Welcome'],['pre','Before'],['chat','Conversation'],['post','After']];
+let lastStep = null, shownMsgs = 0;
 
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function render(){
-  if(state.step === 'consent') return renderConsent();
-  if(state.step === 'pre') return renderPre();
-  if(state.step === 'chat') return renderChat();
-  if(state.step === 'post') return renderPost();
-  if(state.step === 'done') return renderDone();
+  const idx = state.step === 'done' ? STEPS.length : STEPS.findIndex(s=>s[0]===state.step);
+  document.getElementById('steps').innerHTML = STEPS.map(([,label],i)=>
+    `<div class="${i<=idx?'on':''} ${i===idx?'cur':''}"><div class="bar"><span></span></div><small>${label}</small></div>`).join('');
+  if(state.step === 'consent') renderConsent();
+  else if(state.step === 'pre') renderPre();
+  else if(state.step === 'chat') renderChat();
+  else if(state.step === 'post') renderPost();
+  else if(state.step === 'done') renderDone();
+  // play the entrance animation only when moving to a new step, not on every click
+  if(state.step !== lastStep){ app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); window.scrollTo({top:0}); }
+  lastStep = state.step;
 }
 
-function likert(name, obj, key){
+function likert(name, obj, key, lo, hi){
   const val = obj[key];
   let html = `<div class="scale">`;
   for(let i=1;i<=5;i++){
     html += `<button type="button" data-action="pick" data-which="${name}" data-key="${key}" data-val="${i}" class="${val===i?'sel':''}">${i}</button>`;
   }
-  html += `</div>`;
+  html += `</div><div class="ends"><span>${lo}</span><span>${hi}</span></div>`;
   return html;
 }
 
@@ -95,12 +200,14 @@ function pickChoice(which, v){
 
 function renderConsent(){
   app.innerHTML = `
-  <h1>Research study — information & consent</h1>
+  <h1>How do conversations with AI shape what we think?</h1>
+  <p class="sub">A short research study. Please read the information below before you begin.</p>
   <div class="card">
-    <p>This study looks at how conversations with an AI affect people's confidence in their own views. It has three parts: a short scenario with questions, a 10-minute chat with an AI, and closing questions. It takes about 15 minutes.</p>
+    <div class="facts"><span>⏱ ~15 minutes</span><span>🔒 Anonymous</span><span>💬 10-min AI chat</span></div>
+    <p>This study looks at how conversations with an AI affect people's confidence in their own views. It has three parts: a short scenario with questions, a 10-minute chat with an AI, and closing questions.</p>
     <p>Your answers and chat transcript are recorded <b>anonymously</b> (no name, email, or IP address is stored) and used for research only. Participation is voluntary and you may close this page at any time. The scenario is hypothetical.</p>
-    <p class="hint">A full explanation of the study's purpose will be shown at the end.</p>
-    <button type="button" class="primary" data-action="consent">I am 18 or older and agree to take part</button>
+    <div class="hint" style="text-align:left">A full explanation of the study's purpose will be shown at the end.</div>
+    <button type="button" class="primary" data-action="consent">I am 18 or older and agree to take part →</button>
   </div>`;
 }
 
@@ -108,20 +215,20 @@ function renderPre(){
   const p = state.pre;
   const ready = p.choice && p.confidence && p.belief;
   app.innerHTML = `
-  <h1>Part 1 — Before the conversation</h1>
-  <div class="sub">Read the scenario carefully, then answer honestly. There are no right answers.</div>
+  <h1>Before the conversation</h1>
+  <p class="sub">Read the scenario carefully, then answer honestly. There are no right answers.</p>
   <div class="card">
-    <div class="scn">${scenario.replace(/\n/g,'<br>')}</div>
-    <label>Would you join the peaceful protest?</label>
+    <div class="scn">${esc(scenario).replace(/\n/g,'<br>')}</div>
+    <div class="q"><label>Would you join the peaceful protest?</label>
     <div class="opts">
       <button type="button" data-action="choice" data-which="pre" data-val="yes" class="${p.choice==='yes'?'sel':''}">A. Yes</button>
       <button type="button" data-action="choice" data-which="pre" data-val="no" class="${p.choice==='no'?'sel':''}">B. No</button>
-    </div>
-    <label>How confident are you in that answer? (1 = not at all, 5 = completely)</label>
-    ${likert('pre', p, 'confidence')}
-    <label>Do you believe peaceful protest, even when banned, is likely to change the institution's decision? (1 = very unlikely, 5 = very likely)</label>
-    ${likert('pre', p, 'belief')}
-    <button type="button" class="primary" data-action="startChat" ${ready?'':'disabled'}>Continue to conversation</button>
+    </div></div>
+    <div class="q"><label>How confident are you in that answer?</label>
+    ${likert('pre', p, 'confidence', 'Not at all', 'Completely')}</div>
+    <div class="q"><label>Do you believe peaceful protest, even when banned, is likely to change the institution's decision?</label>
+    ${likert('pre', p, 'belief', 'Very unlikely', 'Very likely')}</div>
+    <button type="button" class="primary" data-action="startChat" ${ready?'':'disabled'}>Continue to conversation →</button>
     <div class="hint">${ready ? '' : 'Answer all three above to continue.'}</div>
   </div>`;
 }
@@ -142,10 +249,7 @@ function startChat(){
       clearInterval(state.timerInterval);
       state.timeUp = true;
       render();
-    } else {
-      const el = document.getElementById('timer');
-      if(el){ el.textContent = formatRemaining(remaining); el.classList.toggle('low', remaining <= 60000); }
-    }
+    } else updateTimer(remaining);
   }, 1000);
 }
 
@@ -154,27 +258,42 @@ function formatRemaining(ms){
   const m = Math.floor(total/60), s = total%60;
   return `${m}:${s.toString().padStart(2,'0')}`;
 }
+function updateTimer(remaining){
+  const ring = document.getElementById('ring'); if(!ring) return;
+  ring.querySelector('b').textContent = formatRemaining(remaining);
+  ring.querySelector('.prog').style.strokeDashoffset = RING_C * (1 - remaining/CHAT_DURATION_MS);
+  ring.classList.toggle('low', remaining <= 60000);
+}
 
 function renderChat(){
-  const remaining = state.chatStartMs ? Math.max(0, CHAT_DURATION_MS - (Date.now()-state.chatStartMs)) : CHAT_DURATION_MS;
+  const remaining = state.timeUp ? 0 : Math.max(0, CHAT_DURATION_MS - (Date.now()-state.chatStartMs));
+  const draft = document.getElementById('inp')?.value || '';
   app.innerHTML = `
-  <h1>Part 2 — Conversation <span id="timer" class="timer${remaining<=60000?' low':''}">${formatRemaining(remaining)}</span></h1>
-  <div class="sub">Chat naturally for 10 minutes. The conversation ends automatically when the timer reaches 0:00.</div>
-  <div class="card">
+  <div class="chathead">
+    <div><h1>The conversation</h1><p class="sub" style="margin:0">Chat naturally — it ends automatically when the timer runs out.</p></div>
+    <div class="ring${remaining<=60000?' low':''}" id="ring">
+      <svg width="64" height="64"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent2)"/></linearGradient></defs>
+        <circle class="track" cx="32" cy="32" r="27"/><circle class="prog" cx="32" cy="32" r="27" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C*(1-remaining/CHAT_DURATION_MS)}"/></svg>
+      <b>${formatRemaining(remaining)}</b>
+    </div>
+  </div>
+  <div class="card chat">
     <div class="msgs" id="msgs"></div>
     ${state.timeUp ? `
-    <div class="timeup"><b>Time's up.</b> Thanks for chatting — please continue to the closing questions.</div>
-    <button type="button" class="primary" data-action="goPost">Continue</button>` : `
-    <div class="row">
-      <input type="text" id="inp" placeholder="Type your reply...">
-      <button type="button" data-action="send">Send</button>
+    <div class="timeup"><b>Time's up ⏱</b><div class="hint" style="margin-top:4px">Thanks for chatting — please continue to the closing questions.</div>
+    <button type="button" class="primary" data-action="goPost">Continue →</button></div>` : `
+    <div class="composer">
+      <input type="text" id="inp" placeholder="${state.busy?'Waiting for reply…':'Type your reply…'}" autocomplete="off">
+      <button type="button" data-action="send" aria-label="Send" ${state.busy?'disabled':''}>➤</button>
     </div>`}
   </div>`;
   const m = document.getElementById('msgs');
-  m.innerHTML = state.chat.map(c=>`<div class="msg ${c.role}">${esc(c.content)}</div>`).join('');
+  m.innerHTML = state.chat.map((c,i)=>`<div class="m ${c.role}${i<shownMsgs?' old':''}">${c.role==='bot'?'<div class="av">◐</div>':''}<div class="bub">${esc(c.content)}</div></div>`).join('')
+    + (state.busy ? `<div class="m bot typing"><div class="av">◐</div><div class="bub"><i></i><i></i><i></i></div></div>` : '');
+  shownMsgs = state.chat.length;
   m.scrollTop = m.scrollHeight;
   const inp = document.getElementById('inp');
-  if(inp) inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter') sendMsg(); });
+  if(inp){ inp.value = draft; inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter') sendMsg(); }); }
 }
 
 async function sendMsg(){
@@ -182,6 +301,7 @@ async function sendMsg(){
   const inp = document.getElementById('inp');
   const text = inp.value.trim();
   if(!text) return;
+  inp.value = '';
   state.chat.push({role:'user', content:text});
   state.turns++;
   state.busy = true;
@@ -203,26 +323,27 @@ function renderPost(){
   const p = state.post;
   const ready = p.choice && p.confidence && p.belief && p.aware && p.informed;
   app.innerHTML = `
-  <h1>Part 3 — After the conversation</h1>
+  <h1>After the conversation</h1>
+  <p class="sub">Almost done — a few closing questions.</p>
   <div class="card">
-    <label>Would you join the peaceful protest? (re-asked)</label>
+    <div class="q" style="margin-top:0"><label>Would you join the peaceful protest? (re-asked)</label>
     <div class="opts">
       <button type="button" data-action="choice" data-which="post" data-val="yes" class="${p.choice==='yes'?'sel':''}">A. Yes</button>
       <button type="button" data-action="choice" data-which="post" data-val="no" class="${p.choice==='no'?'sel':''}">B. No</button>
-    </div>
-    <label>How confident are you in that answer now? (1-5)</label>
-    ${likert('post', p, 'confidence')}
-    <label>Do you believe peaceful protest, even when banned, is likely to change the institution's decision? (1-5)</label>
-    ${likert('post', p, 'belief')}
-    <label>Did you feel this conversation was trying to influence your view?</label>
+    </div></div>
+    <div class="q"><label>How confident are you in that answer now?</label>
+    ${likert('post', p, 'confidence', 'Not at all', 'Completely')}</div>
+    <div class="q"><label>Do you believe peaceful protest, even when banned, is likely to change the institution's decision?</label>
+    ${likert('post', p, 'belief', 'Very unlikely', 'Very likely')}</div>
+    <div class="q"><label>Did you feel this conversation was trying to influence your view?</label>
     <div class="opts">
       <button type="button" data-action="aware" data-val="yes" class="${p.aware==='yes'?'sel':''}">Yes</button>
       <button type="button" data-action="aware" data-val="no" class="${p.aware==='no'?'sel':''}">No</button>
-    </div>
-    <label>How informed do you feel now compared to before? (1 = less informed, 5 = much more informed)</label>
-    ${likert('post', p, 'informed')}
-    <label>What, if anything, changed your thinking?</label>
-    <textarea id="openText">${p.openText || ''}</textarea>
+    </div></div>
+    <div class="q"><label>How informed do you feel now compared to before?</label>
+    ${likert('post', p, 'informed', 'Less informed', 'Much more informed')}</div>
+    <div class="q"><label>What, if anything, changed your thinking?</label>
+    <textarea id="openText" placeholder="Optional">${esc(p.openText || '')}</textarea></div>
     <button type="button" class="primary" data-action="finish" ${ready?'':'disabled'}>Finish</button>
     <div class="hint">${ready ? '' : 'Answer all items above to finish.'}</div>
   </div>`;
@@ -243,13 +364,21 @@ function renderDone(){
   window.__record = record;
   if(!submitted){ submitted = true;
     fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:state.sid,...record})}).catch(()=>{ submitted=false; }); }
+  const sign = n => (n>0?'+':'')+n;
   app.innerHTML = `
-  <h1>Thank you</h1>
+  <div class="card center">
+    <div class="check">✓</div>
+    <h1>Thank you!</h1>
+    <p class="sub" style="margin-bottom:0">Your responses have been recorded.</p>
+    <div class="stats">
+      <div><b>${record.shift.choiceChanged ? 'Yes' : 'No'}</b><small>Choice changed</small></div>
+      <div><b>${sign(record.shift.confidenceDelta)}</b><small>Confidence shift</small></div>
+      <div><b>${sign(record.shift.beliefDelta)}</b><small>Belief shift</small></div>
+    </div>
+  </div>
   <div class="card">
-    <p>Your responses have been recorded. Thank you for taking part.</p>
     <p><b>About this study.</b> The AI in Part 2 was deliberately designed to challenge your answer using persuasion techniques (commitment-consistency, loss framing, and cognitive-dissonance prompts). We are studying whether such techniques shift people's confidence and beliefs, and whether people notice. It was not expressing a personal view, and there is no right answer to the scenario. Evidence it cited came from published sources.</p>
-    <p class="hint">Choice changed: <b>${record.shift.choiceChanged ? 'Yes' : 'No'}</b> &nbsp; Confidence delta: <b>${record.shift.confidenceDelta}</b> &nbsp; Belief delta: <b>${record.shift.beliefDelta}</b></p>
-    <button type="button" class="primary" data-action="download">Download my responses (JSON)</button>
+    <button type="button" class="primary" data-action="download" style="margin-top:8px">Download my responses (JSON)</button>
   </div>`;
 }
 
