@@ -66,11 +66,11 @@ async function submit(req,res){
 http.createServer(async(req,res)=>{
   const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();
   const url=new URL(req.url,'http://x');
-  // Set OFFLINE=1 in Render to take the study down: every page shows a generic 500 error (data export still works).
-  if(OFFLINE&&!(req.method==='GET'&&url.pathname==='/api/export')){
-    res.writeHead(500,{'Content-Type':'text/html; charset=utf-8'});
-    return res.end('<!doctype html><title>500 Internal Server Error</title><body style="font-family:sans-serif;padding:40px"><h1>Internal Server Error</h1><p>The server encountered an internal error and was unable to complete your request.</p></body>');
-  }
+  // Set OFFLINE=1 in Render (or add an OFFLINE file) to take the study down: pages still load, but every API call
+  // fails with a generic 500, so the page shows an error and nothing is saved. Data export still works.
+  if(OFFLINE&&url.pathname.startsWith('/api/')&&url.pathname!=='/api/export')
+    return send(res,500,{error:'Internal Server Error'});
+  if(req.method==='GET'&&url.pathname==='/api/status') return send(res,200,{ok:true});
   try{
     if(req.method==='POST'&&url.pathname==='/api/chat'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await chat(req,res); }
     if(req.method==='POST'&&url.pathname==='/api/submit') return await submit(req,res);
