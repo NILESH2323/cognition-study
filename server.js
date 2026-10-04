@@ -66,10 +66,10 @@ async function submit(req,res){
 http.createServer(async(req,res)=>{
   const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();
   const url=new URL(req.url,'http://x');
-  // Set OFFLINE=1 in Render to take the study down: every page shows a generic 503 error (data export still works).
+  // Set OFFLINE=1 in Render to take the study down: every page shows a generic 500 error (data export still works).
   if(OFFLINE&&!(req.method==='GET'&&url.pathname==='/api/export')){
-    res.writeHead(503,{'Content-Type':'text/html; charset=utf-8','Retry-After':'3600'});
-    return res.end('<!doctype html><title>503 Service Unavailable</title><body style="font-family:sans-serif;padding:40px"><h1>503 Service Unavailable</h1><p>The server is temporarily unable to service your request. Please try again later.</p></body>');
+    res.writeHead(500,{'Content-Type':'text/html; charset=utf-8'});
+    return res.end('<!doctype html><title>500 Internal Server Error</title><body style="font-family:sans-serif;padding:40px"><h1>Internal Server Error</h1><p>The server encountered an internal error and was unable to complete your request.</p></body>');
   }
   try{
     if(req.method==='POST'&&url.pathname==='/api/chat'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await chat(req,res); }
