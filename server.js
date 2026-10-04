@@ -3,7 +3,8 @@ const {systemPromptFor}=require('./prompt');
 const PORT=process.env.PORT||3000, KEY=process.env.ANTHROPIC_API_KEY, OAI=process.env.OPENAI_API_KEY;
 // Uses OpenAI when OPENAI_API_KEY is set, otherwise Anthropic.
 const MODEL=process.env.MODEL||(OAI?'gpt-4o-mini':'claude-sonnet-5-5'), ADMIN=process.env.ADMIN_TOKEN;
-const OFFLINE=['1','true','yes','on'].includes(String(process.env.OFFLINE||'').toLowerCase());
+// Offline when the OFFLINE env var is set, or when a file named OFFLINE exists next to this script.
+const OFFLINE=['1','true','yes','on'].includes(String(process.env.OFFLINE||'').toLowerCase())||fs.existsSync(path.join(__dirname,'OFFLINE'));
 const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(DATA_DIR,{recursive:true});
 const FILE=path.join(DATA_DIR,'responses.jsonl'), PUB=path.join(__dirname,'public');
