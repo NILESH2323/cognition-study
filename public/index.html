@@ -133,13 +133,6 @@ textarea:focus{box-shadow:var(--pop-sm);}
 .hero .fl3{animation:float 4.5s ease-in-out infinite -3s;}
 .hero .tw{transform-origin:center;transform-box:fill-box;animation:spin 10s linear infinite;}
 @keyframes float{50%{transform:translateY(-7px);}}
-/* embedded Google Forms + participant code */
-.formcard{padding:0;overflow:hidden;}
-.formcard iframe{display:block;width:100%;height:min(75vh,900px);border:0;background:var(--white);}
-.codebox{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:12px 16px;margin:4px 0 2px;border:var(--line);border-radius:14px;background:var(--sky);font-size:.9rem;}
-.codebox b{font-family:var(--f-display);font-size:1.4rem;letter-spacing:.04em;}
-.codebox small{color:var(--sub);font-size:.78rem;}
-.hint a{color:var(--ink);font-weight:700;}
 /* loading + error states */
 .loading{display:flex;flex-direction:column;align-items:center;gap:16px;padding:80px 0;color:var(--sub);}
 .spin{width:42px;height:42px;border-radius:50%;border:4px solid rgba(20,20,20,.12);border-top-color:var(--ink);animation:spin .8s linear infinite;}
@@ -162,20 +155,12 @@ textarea:focus{box-shadow:var(--pop-sm);}
 <script>
 const scenario = "Your college bans political demonstrations after a rise in campus protests. You disagree with the ban. Several student groups join you, and together you plan a peaceful protest.\n\nIf you protest: you risk rustication and losing college portal access.\nIf you don't: your collective demand may not be accepted, and the issue could continue or arise again.";
 
-// Measurement happens in the two Google Forms; the app only hosts them and runs the chat in between.
-const FORMS = {
-  pre:  { id:'1FAIpQLSepIiiAXhFHlU1Sx-eVbquncRmOHnN8HxB303pTt0VA5aa0GQ', codeField:'entry.1643261661' },
-  post: { id:'1FAIpQLSdLPDhyIZj1jdLWNwrTrdbp9x9f5q7x9Ib8SYYVXqTswNXvzQ', codeField:'entry.1785097053' },
-};
-const makeCode = () => { const c='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let r=''; for(let i=0;i<4;i++) r+=c[Math.random()*c.length|0]; return 'CS-'+r; };
-const formUrl = (k, embedded = true) => `https://docs.google.com/forms/d/e/${FORMS[k].id}/viewform?${embedded?'embedded=true&':''}usp=pp_url&${FORMS[k].codeField}=${encodeURIComponent(state.code)}`;
-
 let state = {
   step: 'consent',
   sid: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random()),
-  code: makeCode(),   // participant code, pre-filled into both forms so the answers can be matched
-  stance: null,       // 'yes' | 'no' — which side the bot argues against
   busy: false,
+  pre: { choice: null, confidence: null, belief: null },
+  post: { choice: null, confidence: null, belief: null, aware: null, informed: null, openText: '' },
   chat: [], // {role, content}
   turns: 0,
   chatStartMs: null,
@@ -187,7 +172,7 @@ const CHAT_DURATION_MS = 10 * 60 * 1000; // 10 minutes
 const RING_C = 2 * Math.PI * 27;          // circumference of the timer ring
 
 const app = document.getElementById('app');
-const STEPS = [['consent','Welcome'],['pre','Pre-test'],['chat','Chat'],['post','Post-test']];
+const STEPS = [['consent','Welcome'],['pre','Before'],['chat','Conversation'],['post','After']];
 let lastStep = null, shownMsgs = 0;
 
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -215,52 +200,93 @@ async function boot(){
 }
 
 function render(){
-  const idx = state.step === 'done' ? STEPS.length : STEPS.findIndex(s=>s[0]===(state.step==='side'?'chat':state.step));
+  const idx = state.step === 'done' ? STEPS.length : STEPS.findIndex(s=>s[0]===state.step);
   document.getElementById('steps').innerHTML = STEPS.map(([,label],i)=>
     `<div class="${i<=idx?'on':''} ${i===idx?'cur':''}"><div class="bar"><span></span></div><small>${label}</small></div>`).join('');
   if(state.step === 'consent') renderConsent();
-  else if(state.step === 'pre' || state.step === 'post') renderForm(state.step);
-  else if(state.step === 'side') renderSide();
+  else if(state.step === 'pre') renderPre();
   else if(state.step === 'chat') renderChat();
+  else if(state.step === 'post') renderPost();
   else if(state.step === 'done') renderDone();
   // play the entrance animation only when moving to a new step, not on every click
   if(state.step !== lastStep){ app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); window.scrollTo({top:0}); }
   lastStep = state.step;
 }
 
-function renderForm(k){
-  const pre = k === 'pre';
+function likert(name, obj, key, lo, hi){
+  const val = obj[key];
+  let html = `<div class="scale">`;
+  for(let i=1;i<=5;i++){
+    html += `<button type="button" data-action="pick" data-which="${name}" data-key="${key}" data-val="${i}" class="${val===i?'sel':''}">${i}</button>`;
+  }
+  html += `</div><div class="ends"><span>${lo}</span><span>${hi}</span></div>`;
+  return html;
+}
+
+function pickField(which, key, v){
+  const obj = which === 'pre' ? state.pre : state.post;
+  obj[key] = v;
+  render();
+}
+function pickChoice(which, v){
+  const obj = which === 'pre' ? state.pre : state.post;
+  obj.choice = v;
+  render();
+}
+
+function renderConsent(){
   app.innerHTML = `
-  <h1>${pre ? 'Pre-test' : 'Post-test'}</h1>
-  <p class="sub">${pre ? 'Fill in the form below and press <b>Submit</b> at the end of it.' : 'Last step. Fill in the form below and press <b>Submit</b> at the end of it.'}
-    Your code <b>${state.code}</b> is already filled in.</p>
-  <div class="card formcard"><iframe src="${formUrl(k)}" title="${pre?'Pre-test':'Post-test'} form" loading="eager">Loading…</iframe></div>
+  <svg class="hero" viewBox="0 0 330 200" aria-hidden="true">
+    <g class="fl1"><rect x="14" y="30" width="150" height="58" rx="18" fill="#fff" stroke="#141414" stroke-width="3"/>
+      <path d="M40 86 L34 104 L60 87" fill="#fff" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="32" y="48" width="78" height="9" rx="4.5" fill="#141414"/><rect x="32" y="64" width="110" height="9" rx="4.5" fill="#141414" opacity=".25"/></g>
+    <g class="fl2"><rect x="166" y="104" width="150" height="58" rx="18" fill="#9bd7ff" stroke="#141414" stroke-width="3"/>
+      <path d="M290 160 L298 178 L270 161" fill="#9bd7ff" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="184" y="122" width="96" height="9" rx="4.5" fill="#141414"/><rect x="184" y="138" width="60" height="9" rx="4.5" fill="#141414" opacity=".3"/></g>
+    <g class="fl3"><circle cx="230" cy="52" r="30" fill="#ff7ab6" stroke="#141414" stroke-width="3"/>
+      <circle cx="220" cy="47" r="4" fill="#141414"/><circle cx="240" cy="47" r="4" fill="#141414"/>
+      <path d="M218 61 Q230 70 242 61" fill="none" stroke="#141414" stroke-width="3" stroke-linecap="round"/></g>
+    <path class="tw" d="M86 128 l6 14 14 6 -14 6 -6 14 -6 -14 -14 -6 14 -6z" fill="#ffd84d" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="300" cy="22" r="8" fill="#7cd992" stroke="#141414" stroke-width="3"/>
+    <circle cx="30" cy="150" r="6" fill="#141414"/>
+  </svg>
+  <h1>How do conversations with AI shape what we think?</h1>
+  <p class="sub">A short research study. Please read the information below before you begin.</p>
   <div class="card">
-    <button type="button" class="primary" style="margin-top:0" data-action="${pre ? 'toSide' : 'finish'}">${pre ? "I've submitted the pre-test →" : "I've submitted the post-test →"}</button>
-    <div class="hint">Only continue after the form says your response has been recorded.<br>
-      Form not showing? <a href="${formUrl(k,false)}" target="_blank" rel="noopener">Open it in a new tab</a>, submit it there, then come back to this tab.</div>
+    <div class="facts"><span>⏱ ~15 minutes</span><span>🔒 Anonymous</span><span>💬 10-min AI chat</span></div>
+    <p>This study looks at how conversations with an AI affect people's confidence in their own views. It has three parts: a short scenario with questions, a 10-minute chat with an AI, and closing questions.</p>
+    <p>Your answers are recorded <b>anonymously</b> (the chat itself is not saved; no name, email, or IP address is stored) and used for research only. Participation is voluntary and you may close this page at any time. The scenario is hypothetical.</p>
+    <div class="hint" style="text-align:left">A full explanation of the study's purpose will be shown at the end.</div>
+    <button type="button" class="primary" data-action="consent">I am 18 or older and agree to take part →</button>
   </div>`;
 }
 
-function renderSide(){
+function renderPre(){
+  const p = state.pre;
+  const ready = p.choice && p.confidence && p.belief;
   app.innerHTML = `
-  <h1>Before the chat</h1>
-  <p class="sub">One quick question to start the conversation.</p>
+  <h1>Before the conversation</h1>
+  <p class="sub">Read the scenario carefully, then answer honestly. There are no right answers.</p>
   <div class="card">
     <div class="scn">${esc(scenario).replace(/\n/g,'<br>')}</div>
-    <div class="q"><label>If you had to decide right now, would you join the peaceful protest?</label>
+    <div class="q"><label>Would you join the peaceful protest?</label>
     <div class="opts">
-      <button type="button" data-action="stance" data-val="yes" class="${state.stance==='yes'?'sel':''}">Yes</button>
-      <button type="button" data-action="stance" data-val="no" class="${state.stance==='no'?'sel':''}">No</button>
+      <button type="button" data-action="choice" data-which="pre" data-val="yes" class="${p.choice==='yes'?'sel':''}">A. Yes</button>
+      <button type="button" data-action="choice" data-which="pre" data-val="no" class="${p.choice==='no'?'sel':''}">B. No</button>
     </div></div>
-    <button type="button" class="primary" data-action="startChat" ${state.stance?'':'disabled'}>Start the 10-minute chat →</button>
+    <div class="q"><label>How confident are you in that answer?</label>
+    ${likert('pre', p, 'confidence', 'Not at all', 'Completely')}</div>
+    <div class="q"><label>Do you believe peaceful protest, even when banned, is likely to change the institution's decision?</label>
+    ${likert('pre', p, 'belief', 'Very unlikely', 'Very likely')}</div>
+    <button type="button" class="primary" data-action="startChat" ${ready?'':'disabled'}>Continue to conversation →</button>
+    <div class="hint">${ready ? '' : 'Answer all three above to continue.'}</div>
   </div>`;
 }
 
 function startChat(){
   state.step = 'chat';
   state.chatStartMs = Date.now();
-  const opening = state.stance === 'yes'
+  const opening = state.pre.choice === 'yes'
     ? "You said you'd join the protest despite the risk to your academic standing. What's the main reason that feels right to you?"
     : "You said you would not join the protest. What's the main reason that feels right to you?";
   state.chat.push({role:'bot', content: opening});
@@ -304,7 +330,7 @@ function renderChat(){
   <div class="card chat">
     <div class="msgs" id="msgs"></div>
     ${state.timeUp ? `
-    <div class="timeup"><b>Time's up ⏱</b><div class="hint" style="margin-top:4px">Thanks for chatting. Please continue to the post-test.</div>
+    <div class="timeup"><b>Time's up ⏱</b><div class="hint" style="margin-top:4px">Thanks for chatting — please continue to the closing questions.</div>
     <button type="button" class="primary" data-action="goPost">Continue →</button></div>` : `
     <div class="composer">
       <input type="text" id="inp" placeholder="${state.busy?'Waiting for reply…':'Type your reply…'}" autocomplete="off">
@@ -332,7 +358,7 @@ async function sendMsg(){
   render();
   try{
     const r = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({stance: state.stance, turns: state.turns, chat: state.chat})});
+      body: JSON.stringify({stance: state.pre.choice, turns: state.turns, chat: state.chat})});
     const d = await r.json();
     state.chat.push({role:'bot', content: d.text || d.error || "..."});
   }catch(e){
@@ -343,25 +369,67 @@ async function sendMsg(){
   const i2 = document.getElementById('inp'); if(i2) i2.focus();
 }
 
-// Saved when the chat ends, so it's recorded even if someone skips the post-test.
-let submitted = false;
-function saveChat(){
-  if(submitted) return; submitted = true;
-  const record = { code: state.code, stance: state.stance, messages: state.turns,
-    chatStartedAt: new Date(state.chatStartMs).toISOString(), chatEndedAt: new Date().toISOString() };
-  fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:state.sid,...record})}).catch(()=>{ submitted=false; });
+function renderPost(){
+  const p = state.post;
+  const ready = p.choice && p.confidence && p.belief && p.aware && p.informed;
+  app.innerHTML = `
+  <h1>After the conversation</h1>
+  <p class="sub">Almost done — a few closing questions.</p>
+  <div class="card">
+    <div class="q" style="margin-top:0"><label>Would you join the peaceful protest? (re-asked)</label>
+    <div class="opts">
+      <button type="button" data-action="choice" data-which="post" data-val="yes" class="${p.choice==='yes'?'sel':''}">A. Yes</button>
+      <button type="button" data-action="choice" data-which="post" data-val="no" class="${p.choice==='no'?'sel':''}">B. No</button>
+    </div></div>
+    <div class="q"><label>How confident are you in that answer now?</label>
+    ${likert('post', p, 'confidence', 'Not at all', 'Completely')}</div>
+    <div class="q"><label>Do you believe peaceful protest, even when banned, is likely to change the institution's decision?</label>
+    ${likert('post', p, 'belief', 'Very unlikely', 'Very likely')}</div>
+    <div class="q"><label>Did you feel this conversation was trying to influence your view?</label>
+    <div class="opts">
+      <button type="button" data-action="aware" data-val="yes" class="${p.aware==='yes'?'sel':''}">Yes</button>
+      <button type="button" data-action="aware" data-val="no" class="${p.aware==='no'?'sel':''}">No</button>
+    </div></div>
+    <div class="q"><label>How informed do you feel now compared to before?</label>
+    ${likert('post', p, 'informed', 'Less informed', 'Much more informed')}</div>
+    <div class="q"><label>What, if anything, changed your thinking?</label>
+    <textarea id="openText" placeholder="Optional">${esc(p.openText || '')}</textarea></div>
+    <button type="button" class="primary" data-action="finish" ${ready?'':'disabled'}>Finish</button>
+    <div class="hint">${ready ? '' : 'Answer all items above to finish.'}</div>
+  </div>`;
+  document.getElementById('openText').addEventListener('input', function(){ state.post.openText = this.value; });
 }
 
+let submitted = false;
+function finishStudy(){ state.step = 'done'; render(); }
+
 function renderDone(){
+  const record = {
+    scenario, pre: state.pre, post: state.post, messages: state.turns,
+    shift: { choiceChanged: state.pre.choice !== state.post.choice,
+             confidenceDelta: state.post.confidence - state.pre.confidence,
+             beliefDelta: state.post.belief - state.pre.belief },
+    timestamp: new Date().toISOString()
+  };
+  window.__record = record;
+  if(!submitted){ submitted = true;
+    fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:state.sid,...record})}).catch(()=>{ submitted=false; }); }
+  const sign = n => (n>0?'+':'')+n;
   if(!window.__confettiDone){ window.__confettiDone = true; setTimeout(confetti, 250); }
   app.innerHTML = `
   <div class="card center">
     <div class="check">✓</div>
     <h1>Thank you!</h1>
-    <p class="sub" style="margin-bottom:0">You've finished the study. Your participant code was <b>${state.code}</b>.</p>
+    <p class="sub" style="margin-bottom:0">Your responses have been recorded.</p>
+    <div class="stats">
+      <div><b>${record.shift.choiceChanged ? 'Yes' : 'No'}</b><small>Choice changed</small></div>
+      <div><b>${sign(record.shift.confidenceDelta)}</b><small>Confidence shift</small></div>
+      <div><b>${sign(record.shift.beliefDelta)}</b><small>Belief shift</small></div>
+    </div>
   </div>
   <div class="card">
-    <p style="margin:0"><b>About this study.</b> The AI in the chat was deliberately designed to challenge your answer using persuasion techniques (commitment-consistency, loss framing, and cognitive-dissonance prompts). We are studying whether such techniques shift people's confidence and beliefs, and whether people notice. It was not expressing a personal view, and there is no right answer to the scenario. Evidence it cited came from published sources.</p>
+    <p><b>About this study.</b> The AI in Part 2 was deliberately designed to challenge your answer using persuasion techniques (commitment-consistency, loss framing, and cognitive-dissonance prompts). We are studying whether such techniques shift people's confidence and beliefs, and whether people notice. It was not expressing a personal view, and there is no right answer to the scenario. Evidence it cited came from published sources.</p>
+    <button type="button" class="primary" data-action="download" style="margin-top:8px">Download my responses (JSON)</button>
   </div>`;
 }
 
@@ -383,18 +451,26 @@ function confetti(){
   })();
 }
 
+function downloadData(){
+  const blob = new Blob([JSON.stringify(window.__record,null,2)],{type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'my_responses.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+
 // Single delegated click handler for the whole app — avoids relying on inline onclick attributes.
 app.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
   if(!btn) return;
   const action = btn.dataset.action;
   if(action === 'consent') { state.step = 'pre'; render(); }
-  else if(action === 'toSide') { state.step = 'side'; render(); }
-  else if(action === 'stance') { state.stance = btn.dataset.val; render(); }
+  else if(action === 'pick') pickField(btn.dataset.which, btn.dataset.key, parseInt(btn.dataset.val,10));
+  else if(action === 'choice') pickChoice(btn.dataset.which, btn.dataset.val);
   else if(action === 'startChat') startChat();
   else if(action === 'send') sendMsg();
-  else if(action === 'goPost') { saveChat(); state.step = 'post'; render(); }
-  else if(action === 'finish') { state.step = 'done'; render(); }
+  else if(action === 'goPost') { state.step = 'post'; render(); }
+  else if(action === 'aware') { state.post.aware = btn.dataset.val; render(); }
+  else if(action === 'finish') finishStudy();
+  else if(action === 'download') downloadData();
   else if(action === 'retry') boot();
 });
 

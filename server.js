@@ -39,8 +39,12 @@ async function chat(req,res){
 
 // Optional: also append one readable row per participant to a Google Sheet (via an Apps Script web app, see google-sheet.gs).
 const SHEET_URL=process.env.GOOGLE_SHEET_URL, SHEET_SECRET=process.env.GOOGLE_SHEET_SECRET||'';
-const sheetRow=r=>({secret:SHEET_SECRET,receivedAt:r.receivedAt,code:r.code,stance:r.stance,messages:r.messages,
-  chatStartedAt:r.chatStartedAt,chatEndedAt:r.chatEndedAt});
+const sheetRow=r=>({secret:SHEET_SECRET,receivedAt:r.receivedAt,id:r.id,
+  preChoice:r.pre?.choice,preConfidence:r.pre?.confidence,preBelief:r.pre?.belief,
+  postChoice:r.post?.choice,postConfidence:r.post?.confidence,postBelief:r.post?.belief,
+  feltInfluenced:r.post?.aware,informed:r.post?.informed,whatChanged:r.post?.openText,
+  choiceChanged:r.shift?.choiceChanged,confidenceDelta:r.shift?.confidenceDelta,beliefDelta:r.shift?.beliefDelta,
+  messages:r.messages});
 
 async function submit(req,res){
   const rec=await readBody(req);

@@ -2,7 +2,8 @@
 // (Execute as: Me, Who has access: Anyone). Put the web app URL in Render as GOOGLE_SHEET_URL.
 const SECRET = 'CHANGE-ME'; // must match GOOGLE_SHEET_SECRET in Render
 
-const COLUMNS = ['receivedAt','code','stance','messages','chatStartedAt','chatEndedAt'];
+const COLUMNS = ['receivedAt','id','preChoice','preConfidence','preBelief','postChoice','postConfidence','postBelief',
+  'feltInfluenced','informed','whatChanged','choiceChanged','confidenceDelta','beliefDelta','messages'];
 
 function doPost(e) {
   const d = JSON.parse(e.postData.contents);
