@@ -59,6 +59,29 @@ async function submit(req,res){
   send(res,200,{ok:true});
 }
 
+// The pre/post tests are Google Forms. The page shows its own copy of the questions and this forwards the answers,
+// so responses still land in each form's Responses tab. Only these forms and fields are accepted.
+const GFORMS={
+  pre:{id:'1FAIpQLSepIiiAXhFHlU1Sx-eVbquncRmOHnN8HxB303pTt0VA5aa0GQ',pages:'0,1,2',
+    fields:['366340186','1643261661','160498188','295352639','661482662','416811017','686230596','659080513','95816155']},
+  post:{id:'1FAIpQLSdLPDhyIZj1jdLWNwrTrdbp9x9f5q7x9Ib8SYYVXqTswNXvzQ',pages:'0,1',
+    fields:['1785097053','20382376','1350150128','1253139118','146599306','853057517','892384064','1129697100','1110208790']},
+};
+async function formSubmit(req,res){
+  const {form,answers}=await readBody(req), f=GFORMS[form];
+  if(!f||!answers||typeof answers!=='object') return send(res,400,{error:'Bad request'});
+  const body=new URLSearchParams({fvv:'1',pageHistory:f.pages});
+  for(const [k,v] of Object.entries(answers)){
+    const m=/^entry\.(\d+)(\.other_option_response)?$/.exec(k);
+    if(!m||!f.fields.includes(m[1])) return send(res,400,{error:'Bad request'});
+    body.append(k,String(v).slice(0,2000));
+  }
+  // Google answers 400 when a required question is missing or the form has changed
+  const r=await fetch(`https://docs.google.com/forms/d/e/${f.id}/formResponse`,{method:'POST',body});
+  if(!r.ok){console.error('Google Form',form,'rejected:',r.status);return send(res,502,{error:'Could not save'});}
+  send(res,200,{ok:true});
+}
+
 http.createServer(async(req,res)=>{
   const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();
   const url=new URL(req.url,'http://x');
@@ -70,6 +93,7 @@ http.createServer(async(req,res)=>{
   try{
     if(req.method==='POST'&&url.pathname==='/api/chat'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await chat(req,res); }
     if(req.method==='POST'&&url.pathname==='/api/submit') return await submit(req,res);
+    if(req.method==='POST'&&url.pathname==='/api/form'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await formSubmit(req,res); }
     if(req.method==='GET'&&url.pathname==='/api/export'){
       if(!ADMIN||url.searchParams.get('token')!==ADMIN) return send(res,401,{error:'Unauthorized'});
       res.writeHead(200,{'Content-Type':'application/x-ndjson'});

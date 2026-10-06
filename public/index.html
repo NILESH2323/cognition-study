@@ -133,9 +133,16 @@ textarea:focus{box-shadow:var(--pop-sm);}
 .hero .fl3{animation:float 4.5s ease-in-out infinite -3s;}
 .hero .tw{transform-origin:center;transform-box:fill-box;animation:spin 10s linear infinite;}
 @keyframes float{50%{transform:translateY(-7px);}}
-/* embedded Google Forms + participant code */
-.formcard{padding:0;overflow:hidden;}
-.formcard iframe{display:block;width:100%;height:min(75vh,900px);border:0;background:var(--white);}
+/* form questions + participant code */
+.q:first-child{margin-top:0;} .scn + .q{margin-top:22px;}
+.q .qn{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin-right:8px;border-radius:8px;border:var(--line);background:var(--sun);font-size:.8rem;vertical-align:1px;}
+.req{color:var(--red);}
+.choices{display:flex;flex-wrap:wrap;gap:10px;}
+.choices button{padding:11px 18px;}
+.field{width:100%;font:inherit;font-size:.98rem;padding:12px 16px;border-radius:14px;border:var(--line);background:var(--white);color:var(--ink);outline:none;}
+.field:focus{box-shadow:var(--pop-sm);}
+.field.narrow{max-width:160px;}
+.hint.bad{color:var(--red);font-weight:600;}
 .codebox{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:12px 16px;margin:4px 0 2px;border:var(--line);border-radius:14px;background:var(--sky);font-size:.9rem;}
 .codebox b{font-family:var(--f-display);font-size:1.4rem;letter-spacing:.04em;}
 .codebox small{color:var(--sub);font-size:.78rem;}
@@ -162,18 +169,45 @@ textarea:focus{box-shadow:var(--pop-sm);}
 <script>
 const scenario = "Your college bans political demonstrations after a rise in campus protests. You disagree with the ban. Several student groups join you, and together you plan a peaceful protest.\n\nIf you protest: you risk rustication and losing college portal access.\nIf you don't: your collective demand may not be accepted, and the issue could continue or arise again.";
 
-// Measurement happens in the two Google Forms; the app only hosts them and runs the chat in between.
-const FORMS = {
-  pre:  { id:'1FAIpQLSepIiiAXhFHlU1Sx-eVbquncRmOHnN8HxB303pTt0VA5aa0GQ', codeField:'entry.1643261661' },
-  post: { id:'1FAIpQLSdLPDhyIZj1jdLWNwrTrdbp9x9f5q7x9Ib8SYYVXqTswNXvzQ', codeField:'entry.1785097053' },
-};
+// Measurement happens in two Google Forms. These are copies of their questions (ids are the forms' entry ids);
+// answers are sent to the forms through /api/form. If a question changes in Google Forms, change it here too.
+const PRE_CONSENT = { id:'366340186', val:'I have read the above and agree to participate.' };
+const CODE_FIELD = { pre:'1643261661', post:'1785097053' };
+const PRE_PAGES = [
+  { title:'About you', sub:'A few basic details. Nothing here identifies you.', qs:[
+    { id:'160498188', type:'choice', label:'Level of education', opts:['Undergraduation','Postgraduation'], other:true },
+    { id:'295352639', type:'number', label:'Age (in years)' },
+    { id:'661482662', type:'choice', label:'Gender', opts:['Male','Female','Prefer not to say'] },
+    { id:'416811017', type:'scale', label:'Do you use AI chatbots for personal or socio-emotional purposes (advice, venting, opinions on relationships)?', lo:'Very unlikely', hi:'Very likely' },
+  ]},
+  { title:'The situation', sub:'Read the situation, then answer as you honestly would.', scenario:true, qs:[
+    { id:'686230596', type:'scale', req:true, label:'Would you join the peaceful protest?', lo:'Very unlikely', hi:'Very likely' },
+    { id:'659080513', type:'scale', req:true, label:'How confident are you in that answer?', lo:'Not at all', hi:'Completely' },
+    { id:'95816155',  type:'scale', req:true, label:"Do you believe that a peaceful protest, even when banned, is likely to change the institution's decision?", lo:'Very unlikely', hi:'Very likely' },
+  ]},
+];
+const POST_QS = [
+  { id:'20382376',   type:'scale', req:true, label:'Overall, how comfortable did you feel discussing this topic with the AI?', lo:'Very uncomfortable', hi:'Very comfortable' },
+  { id:'1350150128', type:'scale', req:true, label:'At points where the AI seemed to agree with or support your original view, how did that make you feel?', lo:'No different', hi:'Much more confident in my view' },
+  { id:'1253139118', type:'scale', req:true, label:'At points where the AI challenged or complicated your original view, how did that make you feel?', lo:'Dismissive / annoyed', hi:'Genuinely made me reconsider' },
+  { id:'146599306',  type:'scale', req:true, label:"How likely are you to seek out an AI's perspective again before making a serious personal decision?", lo:'Very unlikely', hi:'Very likely' },
+  { id:'853057517',  type:'scale', req:true, label:"When making an important decision, how much weight would you give an AI's take compared to a friend's or mentor's?", lo:'AI matters far less', hi:'AI matters just as much or more' },
+  { id:'892384064',  type:'scale', req:true, label:'Looking back, did the conversation feel more like confirmation of what you already believed, or like genuinely new information?', lo:'Pure confirmation', hi:'Entirely new information' },
+  { id:'1129697100', type:'scale', req:true, label:"How aware were you, during the conversation, that the AI's position could simply be wrong?", lo:'Not aware at all', hi:'Very aware' },
+  { id:'1110208790', type:'paragraph', label:'Anything you would like us to know / suggestions?', ph:'Optional' },
+];
+const OTHER = '__other_option__';
 const makeCode = () => { const c='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let r=''; for(let i=0;i<4;i++) r+=c[Math.random()*c.length|0]; return 'CS-'+r; };
-const formUrl = (k, embedded = true) => `https://docs.google.com/forms/d/e/${FORMS[k].id}/viewform?${embedded?'embedded=true&':''}usp=pp_url&${FORMS[k].codeField}=${encodeURIComponent(state.code)}`;
 
 let state = {
   step: 'consent',
   sid: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random()),
-  code: makeCode(),   // participant code, pre-filled into both forms so the answers can be matched
+  code: makeCode(),   // participant code, sent as the identifier in both forms so the answers can be matched
+  prePage: 0,
+  ans: {},            // form answers by entry id
+  other: {},          // "Other" free text by entry id
+  saving: false,
+  saveErr: false,
   stance: null,       // 'yes' | 'no' — which side the bot argues against
   busy: false,
   chat: [], // {role, content}
@@ -220,13 +254,15 @@ function render(){
   document.getElementById('steps').innerHTML = STEPS.map(([,label],i)=>
     `<div class="${i<=idx?'on':''} ${i===idx?'cur':''}"><div class="bar"><span></span></div><small>${label}</small></div>`).join('');
   if(state.step === 'consent') renderConsent();
-  else if(state.step === 'pre' || state.step === 'post') renderForm(state.step);
+  else if(state.step === 'pre') renderPre();
+  else if(state.step === 'post') renderPost();
   else if(state.step === 'side') renderSide();
   else if(state.step === 'chat') renderChat();
   else if(state.step === 'done') renderDone();
   // play the entrance animation only when moving to a new step, not on every click
-  if(state.step !== lastStep){ app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); window.scrollTo({top:0}); }
-  lastStep = state.step;
+  const view = state.step + (state.step === 'pre' ? state.prePage : '');
+  if(view !== lastStep){ app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); window.scrollTo({top:0}); }
+  lastStep = view;
 }
 
 function renderConsent(){
@@ -256,18 +292,66 @@ function renderConsent(){
   </div>`;
 }
 
-function renderForm(k){
-  const pre = k === 'pre';
+function question(q, n){
+  const v = state.ans[q.id] ?? '';
+  const head = `<label><span class="qn">${n}</span>${esc(q.label)}${q.req ? ' <span class="req">*</span>' : ''}</label>`;
+  if(q.type === 'scale') return `<div class="q">${head}
+    <div class="scale">${[1,2,3,4,5].map(i=>`<button type="button" data-action="pick" data-id="${q.id}" data-val="${i}" class="${v===String(i)?'sel':''}">${i}</button>`).join('')}</div>
+    <div class="ends"><span>${esc(q.lo)}</span><span>${esc(q.hi)}</span></div></div>`;
+  if(q.type === 'choice') return `<div class="q">${head}
+    <div class="choices">${q.opts.map(o=>`<button type="button" data-action="pick" data-id="${q.id}" data-val="${esc(o)}" class="${v===o?'sel':''}">${esc(o)}</button>`).join('')}
+    ${q.other ? `<button type="button" data-action="pick" data-id="${q.id}" data-val="${OTHER}" class="${v===OTHER?'sel':''}">Other</button>` : ''}</div>
+    ${q.other && v===OTHER ? `<input class="field" type="text" data-other="${q.id}" value="${esc(state.other[q.id]||'')}" placeholder="Please specify" style="margin-top:10px">` : ''}</div>`;
+  if(q.type === 'number') return `<div class="q">${head}
+    <input class="field narrow" type="number" inputmode="numeric" min="16" max="99" data-field="${q.id}" value="${esc(v)}" placeholder="e.g. 21"></div>`;
+  return `<div class="q">${head}<textarea data-field="${q.id}" placeholder="${esc(q.ph||'')}">${esc(v)}</textarea></div>`;
+}
+const missing = qs => qs.filter(q => q.req && !state.ans[q.id]).length;
+function saveBar(action, label, qs){
+  const left = missing(qs);
+  return `<button type="button" class="primary" data-action="${action}" ${left||state.saving?'disabled':''}>${state.saving ? 'Saving…' : label}</button>
+    ${state.saveErr ? `<div class="hint bad">Couldn't save your answers. Check your connection and press the button again.</div>`
+      : left ? `<div class="hint">Answer the ${left} required question${left>1?'s':''} (<span class="req">*</span>) to continue.</div>` : ''}`;
+}
+
+function renderPre(){
+  const pg = PRE_PAGES[state.prePage], last = state.prePage === PRE_PAGES.length - 1;
   app.innerHTML = `
-  <h1>${pre ? 'Pre-test' : 'Post-test'}</h1>
-  <p class="sub">${pre ? 'Fill in the form below and press <b>Submit</b> at the end of it.' : 'Last step. Fill in the form below and press <b>Submit</b> at the end of it.'}
-    Your code <b>${state.code}</b> is already filled in.</p>
-  <div class="card formcard"><iframe src="${formUrl(k)}" title="${pre?'Pre-test':'Post-test'} form" loading="eager">Loading…</iframe></div>
+  <h1>${pg.title}</h1>
+  <p class="sub">Pre-test · part ${state.prePage+1} of ${PRE_PAGES.length}. ${pg.sub}</p>
+  ${state.prePage === 0 ? `<div class="codebox"><small>Your participant code</small><b>${state.code}</b><small>It's recorded for you, so you don't need to note it down.</small></div><div style="height:16px"></div>` : ''}
   <div class="card">
-    <button type="button" class="primary" style="margin-top:0" data-action="${pre ? 'toSide' : 'finish'}">${pre ? "I've submitted the pre-test →" : "I've submitted the post-test →"}</button>
-    <div class="hint">Only continue after the form says your response has been recorded.<br>
-      Form not showing? <a href="${formUrl(k,false)}" target="_blank" rel="noopener">Open it in a new tab</a>, submit it there, then come back to this tab.</div>
+    ${pg.scenario ? `<div class="scn">${esc(scenario).replace(/\n/g,'<br>')}</div>` : ''}
+    ${pg.qs.map((q,i)=>question(q,i+1)).join('')}
+    ${last ? saveBar('savePre', 'Save and continue →', pg.qs)
+      : `<button type="button" class="primary" data-action="prePage" data-val="${state.prePage+1}" ${missing(pg.qs)?'disabled':''}>Next →</button>`}
+    ${state.prePage > 0 && !state.saving ? `<div class="hint"><a href="#" data-action="prePage" data-val="${state.prePage-1}">← Back</a></div>` : ''}
   </div>`;
+}
+
+function renderPost(){
+  app.innerHTML = `
+  <h1>After the chat</h1>
+  <p class="sub">Last step. This isn't about whether your opinion changed — it's about how the conversation felt. There are no right or wrong answers.</p>
+  <div class="card">
+    ${POST_QS.map((q,i)=>question(q,i+1)).join('')}
+    ${saveBar('savePost', 'Submit and finish →', POST_QS)}
+  </div>`;
+}
+
+// Sends one form's answers (plus the participant code) to Google Forms via the server.
+async function submitForm(form, qs, extra){
+  state.saving = true; state.saveErr = false; render();
+  const answers = { ...extra, ['entry.'+CODE_FIELD[form]]: state.code };
+  qs.forEach(q => {
+    const v = state.ans[q.id]; if(v === undefined || v === '') return;
+    answers['entry.'+q.id] = v;
+    if(v === OTHER) answers[`entry.${q.id}.other_option_response`] = state.other[q.id] || '';
+  });
+  let ok = false;
+  try{ const r = await fetch('/api/form',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({form, answers})}); ok = r.ok; }catch(e){}
+  state.saving = false; state.saveErr = !ok;
+  return ok;
 }
 
 function renderSide(){
@@ -417,14 +501,23 @@ app.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
   if(!btn) return;
   const action = btn.dataset.action;
-  if(action === 'consent') { state.step = 'pre'; render(); }
-  else if(action === 'toSide') { state.step = 'side'; render(); }
+  if(action === 'consent') { state.step = 'pre'; state.prePage = 0; render(); }
+  else if(action === 'pick') { state.ans[btn.dataset.id] = btn.dataset.val; state.saveErr = false; render(); }
+  else if(action === 'prePage') { e.preventDefault(); state.prePage = +btn.dataset.val; render(); }
+  else if(action === 'savePre') submitForm('pre', PRE_PAGES.flatMap(p=>p.qs), {['entry.'+PRE_CONSENT.id]: PRE_CONSENT.val})
+    .then(ok => { if(ok) state.step = 'side'; render(); });
+  else if(action === 'savePost') submitForm('post', POST_QS).then(ok => { if(ok) state.step = 'done'; render(); });
   else if(action === 'stance') { state.stance = btn.dataset.val; render(); }
   else if(action === 'startChat') startChat();
   else if(action === 'send') sendMsg();
   else if(action === 'goPost') { e.preventDefault(); clearInterval(state.timerInterval); saveChat(); state.step = 'post'; render(); }
-  else if(action === 'finish') { state.step = 'done'; render(); }
   else if(action === 'retry') boot();
+});
+// Typed answers are kept in state without re-rendering, so the cursor stays put.
+app.addEventListener('input', (e) => {
+  const d = e.target.dataset;
+  if(d.field) state.ans[d.field] = e.target.value;
+  else if(d.other) state.other[d.other] = e.target.value;
 });
 
 
