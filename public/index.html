@@ -337,7 +337,8 @@ function renderChat(){
     <div class="composer">
       <input type="text" id="inp" placeholder="${state.busy?'Waiting for reply…':'Type your reply…'}" autocomplete="off">
       <button type="button" data-action="send" aria-label="Send" ${state.busy?'disabled':''}>➤</button>
-    </div>`}
+    </div>
+    <div class="hint"><a href="#" data-action="goPost">Skip timer → go to post-test</a></div>`}
   </div>`;
   const m = document.getElementById('msgs');
   m.innerHTML = state.chat.map((c,i)=>`<div class="m ${c.role}${i<shownMsgs?' old':''}">${c.role==='bot'?'<div class="av">🤖</div>':''}<div class="bub">${esc(c.content)}</div></div>`).join('')
@@ -421,7 +422,7 @@ app.addEventListener('click', (e) => {
   else if(action === 'stance') { state.stance = btn.dataset.val; render(); }
   else if(action === 'startChat') startChat();
   else if(action === 'send') sendMsg();
-  else if(action === 'goPost') { saveChat(); state.step = 'post'; render(); }
+  else if(action === 'goPost') { e.preventDefault(); clearInterval(state.timerInterval); saveChat(); state.step = 'post'; render(); }
   else if(action === 'finish') { state.step = 'done'; render(); }
   else if(action === 'retry') boot();
 });
