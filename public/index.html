@@ -188,13 +188,14 @@ function renderError(){
     <button type="button" class="primary" data-action="retry">Try again</button>
   </div>`;
 }
-// Check the server before showing the study; a 500 here means the study is offline.
+// Check the server before showing the study; anything but a healthy reply shows the error card.
 async function boot(){
   document.getElementById('steps').innerHTML = '';
   renderLoading();
   const started = Date.now();
-  let failed = false;
-  try{ const r = await fetch('/api/status',{cache:'no-store'}); failed = r.status >= 500; }catch(e){}
+  // fail closed: show the study only when the server explicitly answers {ok:true}
+  let failed = true;
+  try{ const r = await fetch('/api/status',{cache:'no-store'}); failed = !(r.ok && (await r.json()).ok === true); }catch(e){}
   await new Promise(ok => setTimeout(ok, Math.max(0, 1200 - (Date.now()-started))));
   if(failed) renderError(); else render();
 }
