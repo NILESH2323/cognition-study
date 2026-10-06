@@ -184,6 +184,8 @@ let state = {
 };
 
 const CHAT_DURATION_MS = 10 * 60 * 1000; // 10 minutes
+// Open the study with ?test to get a "Skip timer" button in the chat, for testing the forms end to end.
+const TEST_MODE = new URLSearchParams(location.search).has('test');
 const RING_C = 2 * Math.PI * 27;          // circumference of the timer ring
 
 const app = document.getElementById('app');
@@ -310,7 +312,8 @@ function renderChat(){
     <div class="composer">
       <input type="text" id="inp" placeholder="${state.busy?'Waiting for reply…':'Type your reply…'}" autocomplete="off">
       <button type="button" data-action="send" aria-label="Send" ${state.busy?'disabled':''}>➤</button>
-    </div>`}
+    </div>
+    ${TEST_MODE ? `<div class="hint"><a href="#" data-action="skipTimer">Skip timer (test mode)</a></div>` : ''}`}
   </div>`;
   const m = document.getElementById('msgs');
   m.innerHTML = state.chat.map((c,i)=>`<div class="m ${c.role}${i<shownMsgs?' old':''}">${c.role==='bot'?'<div class="av">🤖</div>':''}<div class="bub">${esc(c.content)}</div></div>`).join('')
@@ -394,6 +397,7 @@ app.addEventListener('click', (e) => {
   else if(action === 'stance') { state.stance = btn.dataset.val; render(); }
   else if(action === 'startChat') startChat();
   else if(action === 'send') sendMsg();
+  else if(action === 'skipTimer') { e.preventDefault(); clearInterval(state.timerInterval); state.timeUp = true; render(); }
   else if(action === 'goPost') { saveChat(); state.step = 'post'; render(); }
   else if(action === 'finish') { state.step = 'done'; render(); }
   else if(action === 'retry') boot();
