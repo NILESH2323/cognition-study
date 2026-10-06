@@ -231,6 +231,33 @@ function render(){
   lastStep = state.step;
 }
 
+function renderConsent(){
+  app.innerHTML = `
+  <svg class="hero" viewBox="0 0 330 200" aria-hidden="true">
+    <g class="fl1"><rect x="14" y="30" width="150" height="58" rx="18" fill="#fff" stroke="#141414" stroke-width="3"/>
+      <path d="M40 86 L34 104 L60 87" fill="#fff" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="32" y="48" width="78" height="9" rx="4.5" fill="#141414"/><rect x="32" y="64" width="110" height="9" rx="4.5" fill="#141414" opacity=".25"/></g>
+    <g class="fl2"><rect x="166" y="104" width="150" height="58" rx="18" fill="#9bd7ff" stroke="#141414" stroke-width="3"/>
+      <path d="M290 160 L298 178 L270 161" fill="#9bd7ff" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="184" y="122" width="96" height="9" rx="4.5" fill="#141414"/><rect x="184" y="138" width="60" height="9" rx="4.5" fill="#141414" opacity=".3"/></g>
+    <g class="fl3"><circle cx="230" cy="52" r="30" fill="#ff7ab6" stroke="#141414" stroke-width="3"/>
+      <circle cx="220" cy="47" r="4" fill="#141414"/><circle cx="240" cy="47" r="4" fill="#141414"/>
+      <path d="M218 61 Q230 70 242 61" fill="none" stroke="#141414" stroke-width="3" stroke-linecap="round"/></g>
+    <path class="tw" d="M86 128 l6 14 14 6 -14 6 -6 14 -6 -14 -14 -6 14 -6z" fill="#ffd84d" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="300" cy="22" r="8" fill="#7cd992" stroke="#141414" stroke-width="3"/>
+    <circle cx="30" cy="150" r="6" fill="#141414"/>
+  </svg>
+  <h1>How do conversations with AI shape what we think?</h1>
+  <p class="sub">A short research study. Please read the information below before you begin.</p>
+  <div class="card">
+    <div class="facts"><span>⏱ ~15 minutes</span><span>🔒 Anonymous</span><span>💬 10-min AI chat</span></div>
+    <p>This study looks at how conversations with an AI affect people's confidence in their own views. It has three parts: a short scenario with questions, a 10-minute chat with an AI, and closing questions.</p>
+    <p>Your answers are recorded <b>anonymously</b> (the chat itself is not saved; no name, email, or IP address is stored) and used for research only. Participation is voluntary and you may close this page at any time. The scenario is hypothetical.</p>
+    <div class="hint" style="text-align:left">A full explanation of the study's purpose will be shown at the end.</div>
+    <button type="button" class="primary" data-action="consent">I am 18 or older and agree to take part →</button>
+  </div>`;
+}
+
 function renderForm(k){
   const pre = k === 'pre';
   app.innerHTML = `
