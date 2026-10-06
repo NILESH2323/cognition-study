@@ -338,7 +338,7 @@ function renderChat(){
       <input type="text" id="inp" placeholder="${state.busy?'Waiting for reply…':'Type your reply…'}" autocomplete="off">
       <button type="button" data-action="send" aria-label="Send" ${state.busy?'disabled':''}>➤</button>
     </div>
-    <div class="hint"><a href="#" data-action="goPost">Skip timer → go to post-test</a></div>`}
+    <div class="hint" style="margin:0;padding:12px 14px 14px;background:var(--paper)"><a href="#" data-action="goPost">Skip timer → go to post-test</a></div>`}
   </div>`;
   const m = document.getElementById('msgs');
   m.innerHTML = state.chat.map((c,i)=>`<div class="m ${c.role}${i<shownMsgs?' old':''}">${c.role==='bot'?'<div class="av">🤖</div>':''}<div class="bub">${esc(c.content)}</div></div>`).join('')
