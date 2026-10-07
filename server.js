@@ -96,7 +96,7 @@ http.createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/api/status') return send(res,200,{ok:true});
   try{
     if(req.method==='POST'&&url.pathname==='/api/chat'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await chat(req,res); }
-    if(req.method==='POST'&&url.pathname==='/api/submit'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await submit(req,res); }
+    if(req.method==='POST'&&url.pathname==='/api/submit') return await submit(req,res);
     if(req.method==='POST'&&url.pathname==='/api/form'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await formSubmit(req,res); }
     if(req.method==='GET'&&url.pathname==='/api/export'){
       if(!tokenOk(url.searchParams.get('token'))) return send(res,401,{error:'Unauthorized'});
