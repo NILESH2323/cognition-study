@@ -15,7 +15,11 @@ if(!KEY&&!OAI) console.warn('WARNING: neither OPENAI_API_KEY nor ANTHROPIC_API_K
 
 const hits=new Map();
 const limited=ip=>{const n=Date.now(),a=(hits.get(ip)||[]).filter(t=>n-t<60000);a.push(n);hits.set(ip,a);return a.length>20;};
-const send=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
+// Sent on every response: block MIME sniffing, clickjacking, and referrer leakage.
+const SEC={'X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'no-referrer'};
+// Constant-time token compare so a wrong admin token can't be guessed by timing.
+const tokenOk=t=>{const a=Buffer.from(String(t||'')),b=Buffer.from(String(ADMIN||''));return !!ADMIN&&a.length===b.length&&crypto.timingSafeEqual(a,b);};
+const send=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json',...SEC});res.end(JSON.stringify(o));};
 const readBody=req=>new Promise((ok,no)=>{let d='';req.on('data',c=>{d+=c;if(d.length>3e5){req.destroy();no(new Error('too large'));}});
   req.on('end',()=>{try{ok(JSON.parse(d||'{}'))}catch(e){no(e)}});});
 
@@ -92,10 +96,10 @@ http.createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/api/status') return send(res,200,{ok:true});
   try{
     if(req.method==='POST'&&url.pathname==='/api/chat'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await chat(req,res); }
-    if(req.method==='POST'&&url.pathname==='/api/submit') return await submit(req,res);
+    if(req.method==='POST'&&url.pathname==='/api/submit'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await submit(req,res); }
     if(req.method==='POST'&&url.pathname==='/api/form'){ if(limited(ip))return send(res,429,{error:'Too many requests'}); return await formSubmit(req,res); }
     if(req.method==='GET'&&url.pathname==='/api/export'){
-      if(!ADMIN||url.searchParams.get('token')!==ADMIN) return send(res,401,{error:'Unauthorized'});
+      if(!tokenOk(url.searchParams.get('token'))) return send(res,401,{error:'Unauthorized'});
       res.writeHead(200,{'Content-Type':'application/x-ndjson'});
       if(SB_URL&&SB_KEY){
         const r=await sb('responses?select=data&order=created_at');
@@ -105,7 +109,7 @@ http.createServer(async(req,res)=>{
     }
     if(req.method==='GET'){
       const f=path.join(PUB,url.pathname==='/'?'index.html':url.pathname);
-      if(f.startsWith(PUB)&&fs.existsSync(f)&&fs.statSync(f).isFile()){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(f));}
+      if(f.startsWith(PUB)&&fs.existsSync(f)&&fs.statSync(f).isFile()){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8',...SEC});return res.end(fs.readFileSync(f));}
     }
     send(res,404,{error:'Not found'});
   }catch(e){console.error(e);send(res,500,{error:'Server error'});}
