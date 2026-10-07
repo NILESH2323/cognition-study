@@ -6,8 +6,8 @@ const MODEL=process.env.MODEL||(OAI?'gpt-4o-mini':'claude-sonnet-5-5'), ADMIN=pr
 // Offline when the OFFLINE env var is set, or when a file named OFFLINE exists next to this script.
 const OFFLINE=['1','true','yes','on'].includes(String(process.env.OFFLINE||'').toLowerCase())||fs.existsSync(path.join(__dirname,'OFFLINE'));
 // Kill switch: KILL_SWITCH_ENABLED=true starts the study switched off (every page and API returns 404).
-// The control page at KILL_SWITCH_PATH/panel flips it while running; every action needs KILL_SWITCH_TOKEN.
-const CONTROL_TOKEN=process.env.KILL_SWITCH_TOKEN, CONTROL_PATH=process.env.KILL_SWITCH_PATH||'/control-7f3a91';
+// The control page at KILL_SWITCH_PATH/panel flips it while running; every action needs STUDY_CONTROL_KEY.
+const CONTROL_TOKEN=process.env.STUDY_CONTROL_KEY, CONTROL_PATH=process.env.KILL_SWITCH_PATH||'/control-7f3a91';
 let KILL_SWITCH=String(process.env.KILL_SWITCH_ENABLED||'false').toLowerCase()==='true';
 const RENDER_API_KEY=process.env.RENDER_API_KEY, RENDER_SERVICE_ID=process.env.RENDER_SERVICE_ID;
 const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');

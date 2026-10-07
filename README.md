@@ -36,7 +36,7 @@ Each participant becomes one row. Works alongside Supabase; a submit succeeds if
 
 ## Kill switch
 
-Set `KILL_SWITCH_TOKEN` (a long random string) in Render → Environment. Then open `https://<your-app>.onrender.com/control-7f3a91/panel`, type the token, and use **Kill** / **Resume**. While killed, every page and API returns 404. The panel and control path stay up so you can resume. Without `KILL_SWITCH_TOKEN` the panel does not exist.
+Set `STUDY_CONTROL_KEY` (a long random string) in Render → Environment. Then open `https://<your-app>.onrender.com/control-7f3a91/panel`, type the token, and use **Kill** / **Resume**. While killed, every page and API returns 404. The panel and control path stay up so you can resume. Without `STUDY_CONTROL_KEY` the panel does not exist.
 
 - `KILL_SWITCH_PATH` changes `/control-7f3a91`. `KILL_SWITCH_ENABLED=true` starts the app killed.
 - The switch is held in memory, so a restart or redeploy resets it to `KILL_SWITCH_ENABLED`. For a stop that lasts, use `OFFLINE=1` or the panel's **Suspend on Render** button (needs `RENDER_API_KEY` and `RENDER_SERVICE_ID`).
