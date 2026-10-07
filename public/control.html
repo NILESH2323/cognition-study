@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Control</title>
+<style>
+:root{--bg:#faf9f7;--card:#fff;--ink:#1f2124;--sub:#6b6f76;--line:#e4e2de;--on:#b42318;--off:#1d7a46;}
+@media (prefers-color-scheme: dark){:root{--bg:#17181a;--card:#222327;--ink:#f0efec;--sub:#a2a5ab;--line:#33353a;--on:#ff8a80;--off:#6fd39b;}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Segoe UI,Roboto,sans-serif;}
+.wrap{max-width:440px;margin:0 auto;padding:32px 16px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;}
+h1{font-size:1.2rem;margin:0 0 16px;}
+input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-size:.95rem;margin-bottom:12px;}
+.row{display:flex;gap:8px;flex-wrap:wrap;}
+button{flex:1;cursor:pointer;padding:11px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:.9rem;}
+#kill{background:var(--on);color:#fff;border-color:var(--on);}
+#resume{background:var(--off);color:#fff;border-color:var(--off);}
+#state{font-size:1.05rem;margin:16px 0 4px;font-weight:600;}
+#msg{color:var(--sub);font-size:.85rem;min-height:1.2em;word-break:break-word;}
+</style></head><body><div class="wrap"><div class="card">
+<h1>Study control</h1>
+<input id="tok" type="password" placeholder="Kill switch token" autocomplete="off">
+<div class="row"><button id="status">Check status</button><button id="kill">Kill</button><button id="resume">Resume</button></div>
+<div class="row" style="margin-top:8px"><button id="suspend">Suspend on Render (hard stop)</button></div>
+<div id="state">Status: unknown</div><div id="msg"></div>
+</div></div>
+<script>
+const base=location.pathname.replace(/\/panel\/?$/,'');
+const $=id=>document.getElementById(id);
+async function call(action,method){
+  const tok=$('tok').value.trim(); if(!tok){$('msg').textContent='Enter the token first.';return;}
+  if(action==='suspend-render'&&!confirm('This suspends the Render service. Recovery is from the Render dashboard. Continue?'))return;
+  try{
+    const r=await fetch(base+'/'+action,{method,headers:{'X-Kill-Switch-Token':tok}});
+    const d=await r.json().catch(()=>({}));
+    if(r.status===404){$('msg').textContent='Wrong token (or control path disabled).';return;}
+    if('killSwitch' in d){$('state').textContent='Status: '+(d.killSwitch?'KILLED — public site returns 404':'LIVE — site is up');$('state').style.color=d.killSwitch?'var(--on)':'var(--off)';}
+    $('msg').textContent=(r.ok?'OK':'Error '+r.status)+(d.error?': '+d.error:'')+(d.details?' — '+d.details:'');
+  }catch(e){$('msg').textContent='Request failed: '+e.message;}
+}
+$('status').onclick=()=>call('status','GET');
+$('kill').onclick=()=>call('kill','POST');
+$('resume').onclick=()=>call('resume','POST');
+$('suspend').onclick=()=>call('suspend-render','POST');
+</script></body></html>

@@ -5,6 +5,11 @@ const PORT=process.env.PORT||3000, KEY=process.env.ANTHROPIC_API_KEY, OAI=proces
 const MODEL=process.env.MODEL||(OAI?'gpt-4o-mini':'claude-sonnet-5-5'), ADMIN=process.env.ADMIN_TOKEN;
 // Offline when the OFFLINE env var is set, or when a file named OFFLINE exists next to this script.
 const OFFLINE=['1','true','yes','on'].includes(String(process.env.OFFLINE||'').toLowerCase())||fs.existsSync(path.join(__dirname,'OFFLINE'));
+// Kill switch: KILL_SWITCH_ENABLED=true starts the study switched off (every page and API returns 404).
+// The control page at KILL_SWITCH_PATH/panel flips it while running; every action needs KILL_SWITCH_TOKEN.
+const CONTROL_TOKEN=process.env.KILL_SWITCH_TOKEN, CONTROL_PATH=process.env.KILL_SWITCH_PATH||'/control-7f3a91';
+let KILL_SWITCH=String(process.env.KILL_SWITCH_ENABLED||'false').toLowerCase()==='true';
+const RENDER_API_KEY=process.env.RENDER_API_KEY, RENDER_SERVICE_ID=process.env.RENDER_SERVICE_ID;
 const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(DATA_DIR,{recursive:true});
 const FILE=path.join(DATA_DIR,'responses.jsonl'), PUB=path.join(__dirname,'public');
@@ -22,6 +27,31 @@ const tokenOk=t=>{const a=Buffer.from(String(t||'')),b=Buffer.from(String(ADMIN|
 const send=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json',...SEC});res.end(JSON.stringify(o));};
 const readBody=req=>new Promise((ok,no)=>{let d='';req.on('data',c=>{d+=c;if(d.length>3e5){req.destroy();no(new Error('too large'));}});
   req.on('end',()=>{try{ok(JSON.parse(d||'{}'))}catch(e){no(e)}});});
+
+const sameSecret=(a,b)=>{const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return !!b&&x.length===y.length&&crypto.timingSafeEqual(x,y);};
+const notFound=res=>send(res,404,{error:'Not found'});
+async function control(req,res,url){
+  const action=url.pathname.slice(CONTROL_PATH.length).replace(/^\//,'')||'status';
+  // The panel page holds no secrets; the token is typed into it and checked here on every action.
+  if(req.method==='GET'&&action==='panel'&&CONTROL_TOKEN){
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',...SEC});
+    return res.end(fs.readFileSync(path.join(PUB,'control.html')));
+  }
+  let body={};
+  try{ if(req.method==='POST') body=await readBody(req); }catch(e){ return send(res,400,{error:'Invalid request'}); }
+  if(!sameSecret(body.token||req.headers['x-kill-switch-token'],CONTROL_TOKEN)) return notFound(res);
+  if(req.method==='GET'&&action==='status') return send(res,200,{killSwitch:KILL_SWITCH,renderSuspendConfigured:!!(RENDER_API_KEY&&RENDER_SERVICE_ID)});
+  if(req.method!=='POST') return send(res,405,{error:'Method not allowed'});
+  if(action==='kill'){ KILL_SWITCH=true; console.warn('Kill switch ON'); return send(res,200,{ok:true,killSwitch:true}); }
+  if(action==='resume'){ KILL_SWITCH=false; console.warn('Kill switch OFF'); return send(res,200,{ok:true,killSwitch:false}); }
+  if(action==='suspend-render'){
+    if(!RENDER_API_KEY||!RENDER_SERVICE_ID) return send(res,503,{error:'Render suspension is not configured'});
+    const r=await fetch(`https://api.render.com/v1/services/${encodeURIComponent(RENDER_SERVICE_ID)}/suspend`,{method:'POST',headers:{Authorization:`Bearer ${RENDER_API_KEY}`,'Content-Type':'application/json'}});
+    const t=await r.text();
+    return send(res,r.status,{ok:r.ok,renderStatus:r.status,details:t.slice(0,1000)});
+  }
+  return notFound(res);
+}
 
 async function chat(req,res){
   const {stance,turns,chat}=await readBody(req);
@@ -89,6 +119,9 @@ async function formSubmit(req,res){
 http.createServer(async(req,res)=>{
   const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();
   const url=new URL(req.url,'http://x');
+  if(url.pathname===CONTROL_PATH||url.pathname.startsWith(CONTROL_PATH+'/'))
+    return control(req,res,url).catch(e=>{console.error(e);send(res,500,{error:'Server error'});});
+  if(KILL_SWITCH) return notFound(res);
   // Set OFFLINE=1 in Render (or add an OFFLINE file) to take the study down: pages still load, but every API call
   // fails with a generic 500, so the page shows an error and nothing is saved. Data export still works.
   if(OFFLINE&&url.pathname.startsWith('/api/')&&url.pathname!=='/api/export')
@@ -109,7 +142,7 @@ http.createServer(async(req,res)=>{
     }
     if(req.method==='GET'){
       const f=path.join(PUB,url.pathname==='/'?'index.html':url.pathname);
-      if(f.startsWith(PUB)&&fs.existsSync(f)&&fs.statSync(f).isFile()){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8',...SEC});return res.end(fs.readFileSync(f));}
+      if(f.startsWith(PUB)&&path.basename(f)!=='control.html'&&fs.existsSync(f)&&fs.statSync(f).isFile()){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8',...SEC});return res.end(fs.readFileSync(f));}
     }
     send(res,404,{error:'Not found'});
   }catch(e){console.error(e);send(res,500,{error:'Server error'});}
