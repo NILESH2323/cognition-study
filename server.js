@@ -42,8 +42,8 @@ async function control(req,res,url){
   if(!sameSecret(body.token||req.headers['x-kill-switch-token'],CONTROL_TOKEN)) return notFound(res);
   if(req.method==='GET'&&action==='status') return send(res,200,{killSwitch:KILL_SWITCH,renderSuspendConfigured:!!(RENDER_API_KEY&&RENDER_SERVICE_ID)});
   if(req.method!=='POST') return send(res,405,{error:'Method not allowed'});
-  if(action==='kill'){ KILL_SWITCH=true; console.warn('Kill switch ON'); return send(res,200,{ok:true,killSwitch:true}); }
-  if(action==='resume'){ KILL_SWITCH=false; console.warn('Kill switch OFF'); return send(res,200,{ok:true,killSwitch:false}); }
+  if(action==='kill'){ KILL_SWITCH=true; return send(res,200,{ok:true,killSwitch:true}); }
+  if(action==='resume'){ KILL_SWITCH=false; return send(res,200,{ok:true,killSwitch:false}); }
   if(action==='suspend-render'){
     if(!RENDER_API_KEY||!RENDER_SERVICE_ID) return send(res,503,{error:'Render suspension is not configured'});
     const r=await fetch(`https://api.render.com/v1/services/${encodeURIComponent(RENDER_SERVICE_ID)}/suspend`,{method:'POST',headers:{Authorization:`Bearer ${RENDER_API_KEY}`,'Content-Type':'application/json'}});
